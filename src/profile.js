@@ -9,7 +9,7 @@ import { mulberry32 } from './util.js';
 
 const LS = 'huaxue_profile_v1';
 export const MAX_LV = 60;
-export const CUP_LV = [0, 4, 8, 12]; // 赛道分组按等级解锁
+export const CUP_LV = [0, 4, 8, 12, 16]; // 赛道分组按等级解锁
 export const START_COINS = 300;
 export const START_PARTS = 300; // 改装币：只用来改装，比赛和每日任务里拿
 // 从 lv 升到 lv+1 需要的经验
@@ -25,18 +25,18 @@ export const TASK_BONUS_PARTS = 100;
 export const TASKS = [
   { id: 'race3', name: '完成 3 场比赛', goal: 3, key: 'races' },
   { id: 'hit5', name: '击飞对手 5 次', goal: 5, key: 'hits' },
-  { id: 'flip10', name: '完成 10 次空翻', goal: 10, key: 'flips' },
-  { id: 'drift8', name: '触发 8 次漂移喷射', goal: 8, key: 'driftBoosts' },
-  { id: 'short2', name: '成功抄近道 2 次', goal: 2, key: 'shortcuts' },
+  { id: 'flip10', name: '空翻 10 次', goal: 10, key: 'flips' },
+  { id: 'drift8', name: '漂移喷射 8 次', goal: 8, key: 'driftBoosts' },
+  { id: 'short2', name: '抄近道 2 次', goal: 2, key: 'shortcuts' },
   { id: 'podium2', name: '拿到 2 次前三名', goal: 2, key: 'podiums' },
   { id: 'win1', name: '赢得 1 场比赛', goal: 1, key: 'wins' },
-  { id: 'modes2', name: '玩 2 种不同的模式', goal: 2, key: 'modes' },
+  { id: 'modes2', name: '玩 2 种模式', goal: 2, key: 'modes' },
   { id: 'pad6', name: '冲过 6 条加速带', goal: 6, key: 'pads' },
   { id: 'cup1', name: '完成 1 场排位赛', goal: 1, key: 'cupRaces' },
-  { id: 'chain4', name: '结算 1 条 ×4 以上的技巧链', goal: 1, key: 'chain4' },
-  { id: 'skill20k', name: '累计拿到 20000 技巧分', goal: 20000, key: 'skill' },
-  { id: 'spin5', name: '完成 5 次转体', goal: 5, key: 'spins' },
-  { id: 'grab5', name: '完成 5 次抓板', goal: 5, key: 'grabs' },
+  { id: 'chain4', name: '结算 ×4 以上技巧链', goal: 1, key: 'chain4' },
+  { id: 'skill20k', name: '拿到 20000 技巧分', goal: 20000, key: 'skill' },
+  { id: 'spin5', name: '转体 5 次', goal: 5, key: 'spins' },
+  { id: 'grab5', name: '抓板 5 次', goal: 5, key: 'grabs' },
 ];
 const TASK_MAP = Object.fromEntries(TASKS.map((t) => [t.id, t]));
 
@@ -51,35 +51,35 @@ export const ACHIEVEMENTS = [
   { id: 'hit1', name: '第一滴血', desc: '第一次击飞对手', test: (s) => s.hits >= 1, coins: 80 },
   { id: 'hit100', name: '人间大炮', desc: '累计击飞对手 100 次', test: (s) => s.hits >= 100, coins: 500, title: '人间大炮' },
   { id: 'hit500', name: '战争机器', desc: '累计击飞对手 500 次', test: (s) => s.hits >= 500, coins: 1200, title: '战争机器' },
-  { id: 'flip3', name: '三周跳', desc: '单次腾空完成 3 圈空翻', test: (s) => s.maxFlip >= 3, coins: 300, title: '空翻大师' },
-  { id: 'flip200', name: '翻滚吧', desc: '累计完成 200 次空翻', test: (s) => s.flips >= 200, coins: 500 },
-  { id: 'spin3', name: '陀螺', desc: '单次腾空完成 1080 度转体', test: (s) => s.maxSpin >= 3, coins: 300 },
-  { id: 'grab2', name: '抓得稳', desc: '一次抓板 2 秒以上并稳稳落地', test: (s) => s.maxGrab >= 2, coins: 200 },
-  { id: 'chain5', name: '连招入门', desc: '结算一条 ×5 的技巧链', test: (s) => s.bestMult >= 5, coins: 150 },
-  { id: 'chain10', name: '技巧链大师', desc: '结算一条 ×10 满倍率的技巧链', test: (s) => s.bestMult >= 10, coins: 600, title: '连招大师' },
+  { id: 'flip3', name: '三周跳', desc: '单次腾空翻 3 圈', test: (s) => s.maxFlip >= 3, coins: 300, title: '空翻大师' },
+  { id: 'flip200', name: '翻滚吧', desc: '累计空翻 200 次', test: (s) => s.flips >= 200, coins: 500 },
+  { id: 'spin3', name: '陀螺', desc: '单次腾空转体 1080 度', test: (s) => s.maxSpin >= 3, coins: 300 },
+  { id: 'grab2', name: '抓得稳', desc: '单次抓板 2 秒以上并落稳', test: (s) => s.maxGrab >= 2, coins: 200 },
+  { id: 'chain5', name: '连招入门', desc: '结算一条 ×5 技巧链', test: (s) => s.bestMult >= 5, coins: 150 },
+  { id: 'chain10', name: '技巧链大师', desc: '结算一条 ×10 技巧链', test: (s) => s.bestMult >= 10, coins: 600, title: '连招大师' },
   { id: 'chain30k', name: '一气呵成', desc: '单条技巧链结算 30000 分', test: (s) => s.bestChain >= 30000, coins: 500, title: '一气呵成' },
-  { id: 'skill1m', name: '花式百万', desc: '累计拿到 1,000,000 技巧分', test: (s) => s.skill >= 1e6, coins: 1000 },
-  { id: 'speed180', name: '风驰电掣', desc: '贴地滑行时速达到 180 km/h', test: (s) => s.maxSpeed >= 180, coins: 200 },
-  { id: 'speed230', name: '音障边缘', desc: '贴地滑行时速达到 230 km/h', test: (s) => s.maxSpeed >= 230, coins: 500, title: '速度狂人' },
+  { id: 'skill1m', name: '花式百万', desc: '累计拿到 100 万技巧分', test: (s) => s.skill >= 1e6, coins: 1000 },
+  { id: 'speed180', name: '风驰电掣', desc: '贴地时速达到 180 km/h', test: (s) => s.maxSpeed >= 180, coins: 200 },
+  { id: 'speed230', name: '音障边缘', desc: '贴地时速达到 230 km/h', test: (s) => s.maxSpeed >= 230, coins: 500, title: '速度狂人' },
   { id: 'air3', name: '滞空王', desc: '单次腾空超过 3 秒', test: (s) => s.maxAir >= 3, coins: 300 },
-  { id: 'short20', name: '抄近道专家', desc: '累计成功抄近道 20 次', test: (s) => s.shortcuts >= 20, coins: 400, title: '路线鬼才' },
-  { id: 'clean', name: '不沾雪', desc: '一场比赛不被击飞并拿到第一（至少 4 人）', test: (s) => s.cleanWins >= 1, coins: 500, title: '不沾雪' },
+  { id: 'short20', name: '抄近道专家', desc: '累计抄近道 20 次', test: (s) => s.shortcuts >= 20, coins: 400, title: '路线鬼才' },
+  { id: 'clean', name: '不沾雪', desc: '不被击飞拿下第一（至少 4 人）', test: (s) => s.cleanWins >= 1, coins: 500, title: '不沾雪' },
   { id: 'lv10', name: '小有名气', desc: '达到 10 级', test: (s, p) => p.level >= 10, coins: 500 },
   { id: 'lv20', name: '雪坛名宿', desc: '达到 20 级', test: (s, p) => p.level >= 20, coins: 1000, title: '雪坛名宿' },
   { id: 'gearAll', name: '装备收藏家', desc: '拥有双板、单板、雪橇和充气圈', test: (s, p) => ['ski', 'board', 'sled', 'tube'].every((k) => p.gearOwned(k)), coins: 600 },
   { id: 'gearS', name: '传说入手', desc: '拥有一件 S 级滑行装备', test: (s, p) => GEAR_KEYS.some((k) => GEAR[k].rarity === 'S' && p.gearOwned(k)), coins: 800, title: '传说收藏' },
   { id: 'gearFull', name: '车库满员', desc: '拥有全部滑行装备', test: (s, p) => GEAR_KEYS.every((k) => p.gearOwned(k)), coins: 2500, title: '车库满员' },
-  { id: 'upMax', name: '改装狂人', desc: '把一件装备的改装树全部改满', test: (s, p) => GEAR_KEYS.some((k) => UP_KEYS.every((u) => p.up(k)[u] >= UP_MAX)), coins: 600 },
+  { id: 'upMax', name: '改装狂人', desc: '改满一件装备的改装树', test: (s, p) => GEAR_KEYS.some((k) => UP_KEYS.every((u) => p.up(k)[u] >= UP_MAX)), coins: 600 },
   { id: 'gold1', name: '踏入白银', desc: '排位达到白银', test: (s, p) => p.rankPoints() >= 100, coins: 500, title: '白银车手' },
   { id: 'cupAll', name: '黄金车手', desc: '排位达到黄金', test: (s, p) => p.rankPoints() >= 250, coins: 800, title: '黄金车手' },
   { id: 'chal5', name: '排位新秀', desc: '完成 5 场排位赛', test: (s, p) => (p.data.rank && p.data.rank.games) >= 5, coins: 400 },
   { id: 'chalAll', name: '钻石车手', desc: '排位达到钻石', test: (s, p) => p.rankPoints() >= 700, coins: 1500, title: '钻石车手' },
-  { id: 'modesAll', name: '全能选手', desc: '每种模式都玩过一次', test: (s, p) => MODE_KEYS.every((k) => p.data.modes[k]), coins: 400 },
+  { id: 'modesAll', name: '全能选手', desc: '玩遍每种模式', test: (s, p) => MODE_KEYS.every((k) => p.data.modes[k]), coins: 400 },
   { id: 'teamWin', name: '团队之光', desc: '赢得一场团队赛', test: (s) => s.teamWins >= 1, coins: 200 },
   { id: 'elimWin', name: '最后的幸存者', desc: '赢得一场淘汰赛', test: (s) => s.elimWins >= 1, coins: 200 },
   { id: 'trick', name: '特技之星', desc: '特技赛单局拿到 30000 分', test: (s) => s.bestTrick >= 30000, coins: 400, title: '特技之星' },
   { id: 'brawl', name: '乱斗之王', desc: '大乱斗单局击飞对手 8 次', test: (s) => s.bestBrawl >= 8, coins: 400, title: '乱斗之王' },
-  { id: 'ttGold', name: '计时金牌', desc: '计时赛拿到一块金牌', test: (s) => s.ttGold >= 1, coins: 300 },
+  { id: 'ttGold', name: '计时金牌', desc: '计时赛拿到金牌', test: (s) => s.ttGold >= 1, coins: 300 },
 ];
 export const ACH_MAP = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 

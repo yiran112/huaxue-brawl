@@ -8,7 +8,7 @@ export const RANK_MODES = [
     queue: 'rank-solo',
     name: '个人竞速',
     icon: '🏁',
-    blurb: '6 人各自比名次，没有道具。前三名算赢。',
+    blurb: '6 人各比名次 · 无道具 · 前三名算赢',
     rules: { mode: 'speed', seats: 6, items: false, teamFirst: false },
   },
   {
@@ -16,7 +16,7 @@ export const RANK_MODES = [
     queue: 'rank-team',
     name: '组队竞速',
     icon: '🤝',
-    blurb: '3 对 3，没有道具。名次换成队伍积分，比两队总分。你拿第一，队友名次太差，队伍仍会输。',
+    blurb: '3 对 3 · 无道具 · 按名次给队伍计分，总分高算赢',
     rules: { mode: 'team', seats: 6, items: false, teamFirst: false },
   },
   {
@@ -24,7 +24,7 @@ export const RANK_MODES = [
     queue: 'rank-item',
     name: '组队道具',
     icon: '🚀',
-    blurb: '3 对 3，可以用道具。哪一队先有人冲线，哪一队赢。可以去攻击对方，或保护自己队的领跑。',
+    blurb: '3 对 3 · 有道具 · 本队先有人冲线算赢',
     rules: { mode: 'team', seats: 6, items: true, teamFirst: true },
   },
 ];

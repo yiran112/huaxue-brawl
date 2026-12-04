@@ -363,7 +363,7 @@ export class Account {
     this.ready = false;
     this.gate = false;
     this.hide();
-    this.game.ui.toast('连不上存档服务器，进度先留在这台设备上', true);
+    this.game.ui.toast('连不上存档服务器，进度存在本机', true);
   }
 
   onClick(e) {
@@ -392,7 +392,7 @@ export class Account {
     document.getElementById('accountClose').classList.add('hidden');
     document.getElementById('accountTabs').innerHTML = '';
     setGameHtml(document.getElementById('accountBody'),
-      `<p class="note" style="margin-top:0">${esc(msg || '连不上存档服务器')}。可以先用这台设备上的进度玩，连上之后再保存。</p>` +
+      `<p class="note" style="margin-top:0">${esc(msg || '连不上存档服务器')}。先用本机进度玩，连上后再保存。</p>` +
       `<button type="button" class="btn go" data-acc="offline">先在这台设备上玩</button>`);
     this.setErr('');
     this.show();
@@ -401,12 +401,12 @@ export class Account {
   warnText() {
     const played = profilePlayed(this.game.profile.data);
     if (!this.ready && this.pane === 'login' && played) {
-      return '这台设备上已经有进度。直接进入会改用那个账号的存档，当前进度不会上传。想留住的话，先选游客。';
+      return '本机已有进度。进入后改用该账号的存档，本机进度不会上传；想保留请先选「游客」。';
     }
     if (this.ready && this.pane === 'login') {
       return this.username
-        ? '进入后，这台浏览器会改用那个账号的存档。'
-        : '进入后，这台浏览器会改用那个账号的存档。当前游客进度还在服务器上，但这台设备不再打开它。';
+        ? '进入后，本机改用该账号的存档。'
+        : '进入后，本机改用该账号的存档。当前游客进度留在服务器上，本机不会再打开它。';
     }
     return '';
   }
@@ -434,19 +434,18 @@ export class Account {
         <button type="button" class="btn go" data-acc="nick">保存</button>`;
     }
     if (this.pane === 'guest') {
-      return `<div class="acctLine"><span>⛷️</span><div>不用注册，现在就能滑。</div></div>
-        <div class="acctLine"><span>💾</span><div>进度保存在服务器上，跟这台设备绑在一起。</div></div>
-        <div class="acctLine"><span>🔑</span><div>以后可以升级成正式账号，进度还在。</div></div>
+      return `<div class="acctLine"><span>💾</span><div>进度存在服务器上，绑定这台设备</div></div>
+        <div class="acctLine"><span>🔑</span><div>随时可升级正式账号，进度保留</div></div>
         <button type="button" class="btn go" data-acc="guest">以游客身份开滑</button>`;
     }
     if (this.pane === 'create') {
-      if (this.username) return `<p class="note" style="margin-top:0">当前账号是 <b>${esc(this.username)}</b>。要换一个账号，用「进入」。</p>`;
+      if (this.username) return `<p class="note" style="margin-top:0">当前账号：<b>${esc(this.username)}</b>。换账号请用「进入」。</p>`;
       return `${this.fields(true)}
-        <p class="note">升级之后，现在这份等级、雪花币和装备都留在这个账号上。换一台设备时用这个用户名和密码进入。</p>
+        <p class="note">当前进度会留在这个账号上，换设备时用用户名和密码进入。</p>
         <button type="button" class="btn go" data-acc="create">${this.ready ? '升级为正式账号' : '创建账号'}</button>`;
     }
     const warn = this.warnText();
-    const who = this.username ? `<p class="note" style="margin-top:0">当前账号是 <b>${esc(this.username)}</b>。</p>` : '';
+    const who = this.username ? `<p class="note" style="margin-top:0">当前账号：<b>${esc(this.username)}</b></p>` : '';
     return `${who}${warn ? `<p class="acctWarn">${esc(warn)}</p>` : ''}${this.fields(false)}
       <button type="button" class="btn go" data-acc="login">进入</button>`;
   }
@@ -454,6 +453,6 @@ export class Account {
   fields(again) {
     return `<div class="acctField"><label for="accName">用户名</label><input id="accName" maxlength="12" autocomplete="username" /></div>
       <div class="acctField"><label for="accPass">密码</label><input id="accPass" type="password" maxlength="64" autocomplete="${again ? 'new-password' : 'current-password'}" /></div>
-      ${again ? '<div class="acctField"><label for="accPass2">再输入一次密码</label><input id="accPass2" type="password" maxlength="64" autocomplete="new-password" /></div>' : ''}`;
+      ${again ? '<div class="acctField"><label for="accPass2">确认密码</label><input id="accPass2" type="password" maxlength="64" autocomplete="new-password" /></div>' : ''}`;
   }
 }

@@ -491,7 +491,6 @@
   .hallBar .opts { flex: 1; min-width: 0; }
   .hallGrid { min-height: 0; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; }
   .hallEmpty { grid-column: 1 / -1; padding: 64px 16px; text-align: center; font-size: 18px; font-weight: 900; line-height: 1.6; }
-  .hallEmpty small { display: block; font-size: 13px; font-weight: 700; opacity: .7; }
   .rcard { position: relative; height: 168px; overflow: hidden; border-radius: 14px; border: 2px solid rgba(255, 255, 255, .4); text-align: left; background: #123; }
   .rcard:hover { border-color: #ffd23c; }
   .rcard.full { filter: saturate(.7); }
@@ -549,6 +548,7 @@
   .ttag.c2 { background: linear-gradient(90deg, #13a58a, #2fd0a8); }
   .ttag.c3 { background: linear-gradient(90deg, #e6870f, #ffb43a); }
   .ttag.c4 { background: linear-gradient(90deg, #7a3cf0, #ab72ff); }
+  .ttag.c5 { background: linear-gradient(90deg, #d23b4a, #ff7a59); }
   .ttag.rnd { background: linear-gradient(90deg, #f0b400, #ffd84a); color: #2a1e00; }
   .tstar { position: absolute; z-index: 2; top: 3px; right: 10px; font-size: 20px; letter-spacing: 1px; color: #ffd23c; text-shadow: 0 2px 0 rgba(0, 0, 0, .4); }
   .tfeat { position: absolute; z-index: 2; top: 32px; right: 9px; display: flex; flex-direction: column; gap: 4px; }
@@ -659,7 +659,6 @@
   .stags { display: flex; flex-wrap: wrap; gap: 4px; padding: 9px 14px 0; }
   .stags span { padding: 3px 12px; border-radius: 3px; font-size: 12px; font-weight: 900; background: rgba(79, 123, 255, .55); }
   .stags span.warm { background: rgba(255, 138, 31, .8); }
-  .stags span.pink { background: rgba(255, 61, 110, .75); }
   .sbody { padding: 12px 6px 14px 14px; }
   /* 小节标题：左边一道黄色竖线 */
   .ssec { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 2px 0 9px; padding-left: 10px; border-left: 4px solid #ffd23c;
@@ -974,7 +973,7 @@
   <div id="speed" class="stroke"><b id="speedNum">0</b> km/h</div>
   <div id="nitro"><span class="nn"></span><span class="nn"></span><div class="nb"><i></i></div></div>
   <div id="alerts"></div>
-  <div id="hint" class="stroke">A/D 转向 · W 俯冲 · S 刹车 · Shift 漂移 · 空格 跳（空中按住翻跟头）· 空中 Shift+A/D 转体 · 空中 S 抓板 · J 用道具 · K 氮气 · 1~4 表情 · R 复位 · Esc 暂停</div>
+  <div id="hint" class="stroke">A/D 转向 · W 俯冲 · Shift 漂移 · 空格 跳 · K 氮气 · R 复位 · Esc 暂停</div>
   <div id="practiceHint" class="stroke">A/D 转向 · Shift + A/D 漂移 · S 刹车 · Esc 暂停</div>
 </div>
 
@@ -1006,7 +1005,7 @@
   <div id="matchBox" class="panel">
     <div id="matchStatus"></div>
     <div id="matchList"></div>
-    <p class="note" id="matchNote">按首页选的玩法匹配，中等长度、随机场景。在线只有你时约 10 秒补机器人，人多最多等 30 秒；满员会提前开。比赛中途不能暂停。</p>
+    <p class="note" id="matchNote">开始时空位由机器人补齐</p>
     <div class="btnRow">
       <button class="btn hidden" id="btnInvite" style="font-size:20px;padding:12px">邀请好友</button>
       <button class="btn go hidden" id="btnStartNow" style="font-size:20px;padding:12px">立即开始 ▶</button>
@@ -1061,9 +1060,9 @@
 <div id="pause" class="overlay hidden">
   <div id="pauseBox" class="panel">
     <h2 class="stroke" id="pauseTitle">暂停</h2>
-    <p class="note hidden" id="pauseNote" style="margin:-8px 0 14px">联机比赛不会暂停，其他人还在跑。</p>
+    <p class="note hidden" id="pauseNote" style="margin:-8px 0 14px">联机比赛不会暂停</p>
     <button class="btn go" id="btnResume" style="font-size:22px;padding:12px">继续比赛</button>
-    <button class="btn" id="btnRestart">重新开始本局</button>
+    <button class="btn" id="btnRestart">重新开始</button>
     <button class="btn" id="btnQuit">返回大厅</button>
   </div>
 </div>

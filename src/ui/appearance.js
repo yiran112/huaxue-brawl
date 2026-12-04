@@ -59,7 +59,7 @@ export function previewWardrobe(game, { field, part, focused }) {
 }
 
 export function wardrobeAction({ part, focused }) {
-  if (!focused.owned) return { label: '去抽奖', detail: '雪花补给箱抽奖获得' };
-  if (part.swatches) return focused.equipped ? { label: '已应用', detail: '当前使用' } : { label: '应用配色', detail: '预览中' };
-  return focused.equipped ? { label: '使用中', detail: '当前使用' } : { label: '确认使用', detail: '试穿中' };
+  if (!focused.owned) return { label: '去抽奖', detail: '补给箱获得' };
+  if (part.swatches) return focused.equipped ? { label: '已应用', detail: '' } : { label: '应用配色', detail: '预览中' };
+  return focused.equipped ? { label: '使用中', detail: '' } : { label: '确认使用', detail: '试穿中' };
 }

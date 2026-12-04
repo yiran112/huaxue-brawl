@@ -1321,7 +1321,7 @@ export class Weapons {
   hook(r, ex) {
     const tg = ex ? this.byIdx(ex.tg) : this.targetAhead(r, 170);
     if (!tg || tg === r) {
-      if (r.isPlayer) this.game.tip('前方没有可钩的对手');
+      if (r.isPlayer) this.game.tip('前方没有对手');
       return false;
     }
     if (!ex) this.out.tg = tg.idx;
@@ -1369,6 +1369,6 @@ export class Weapons {
       this.out.tg = tg.idx;
       this.out.a = a.spec;
     }
-    if (tg.isPlayer) game.tip('✈️ 空袭来袭！快躲开红圈');
+    if (tg.isPlayer) game.tip('✈️ 空袭！快躲开红圈');
   }
 }

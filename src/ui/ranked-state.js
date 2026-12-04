@@ -2,8 +2,8 @@ import { rankSeasonNow, seasonLeftText } from '../profile.js';
 import { RANK_MAP, sameDay } from '../rank.js';
 
 export const RANK_SECTIONS = [['rank', '排位赛'], ['tiers', '段位一览'], ['rules', '排位规则']];
-export const RANK_MODE_SUMMARY = { solo: '6 人竞速 · 前三名取胜', team: '3 对 3 · 比拼队伍总分', item: '3 对 3 · 队友率先冲线即获胜' };
-export const RANK_RULES = '匹配人数不足时由机器人补齐。三种玩法共用段位，青铜段位正常完赛失败不扣分。段位赛季每四周更新，换季时保留七成积分。';
+export const RANK_MODE_SUMMARY = { solo: '6 人竞速 · 前三名取胜', team: '3 对 3 · 比拼队伍总分', item: '3 对 3 · 本队先冲线获胜' };
+export const RANK_RULES = '三种玩法共用段位 · 青铜完赛输了不扣分 · 每 4 周换季，保留七成积分';
 export const RANK_ART_SEED = 17241;
 export const RANK_COLORS = [
   ['#ffe2a0', '#bf7747'], ['#e6f7ff', '#859fbc'], ['#fff1a0', '#ca922c'], ['#caffe9', '#41ad98'],

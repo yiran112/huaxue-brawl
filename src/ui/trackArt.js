@@ -6,10 +6,14 @@ export const FEAT = {
   village: ['🏘️', '山村'], lift: ['🚡', '缆车'], lumber: ['🪵', '伐木场'], icelake: ['🧊', '冰湖'], tunnel: ['🕳️', '隧道'],
   avalanche: ['🏔️', '雪崩'], snowmobile: ['🏍️', '雪地摩托'], boulder: ['🪨', '滚石'], big: ['🛫', '大跳台'],
   ice: ['❄️', '冰面'], powder: ['☁️', '深雪'], pads: ['⚡', '加速带'],
+  float: ['🌨️', '粉雪'], couloir: ['🪨', '岩缝'], gap: ['💠', '冰裂缝'], pipe: ['🌗', '半管'], kicker: ['🪂', '大跳'],
 };
 export function trackFeats(t) {
   const out = [];
   const add = (k) => FEAT[k] && !out.includes(k) && out.push(k);
+  if ((t.width || []).some((w) => w.w < 12)) add('couloir');
+  for (const f of t.features || []) if (f.type === 'gap' || f.type === 'pipe' || f.type === 'kicker') add(f.type);
+  for (const z of t.zones || []) if (z.type === 'float') add('float');
   for (const l of t.landmarks || []) add(l.type);
   if (t.avalanche) add('avalanche');
   for (const m of t.movers || []) add(m.type);

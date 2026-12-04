@@ -45,7 +45,7 @@ export const matchMethods = {
     status.classList.toggle('bad', !!info.error);
     setGameHtml($('matchTop'), pageTop(room ? '房间' : '匹配对战', this.game.profile.coins));
     const note = $('matchNote');
-    if (note) note.textContent = room ? '按房主选的玩法和赛道。空位可以继续进人，房主点开始后由机器人补齐。' : `${MODES[this.game.soloRules.mode] ? MODES[this.game.soloRules.mode].name : '道具赛'}，中等长度、随机场景。在线只有你时约 10 秒补机器人，人多最多等 30 秒；满员会提前开。比赛中途不能暂停。`;
+    if (note) note.textContent = room ? '开始时空位由机器人补齐' : `${MODES[this.game.soloRules.mode] ? MODES[this.game.soloRules.mode].name : '道具赛'} · 随机场景 · 比赛中不能暂停`;
     const go = $('btnStartNow');
     if (go) go.textContent = room ? '开始 ▶' : '立即开始 ▶';
     this.roomId = room && info.players && info.id ? info.id : 0;
@@ -61,7 +61,7 @@ export const matchMethods = {
     this.matchReason = info.reason || (room ? 'host' : 'fill');
     this.matchText = room ? `房间里 ${n} / ${info.max} 人` : `已匹配 ${n} / ${info.max} 人`;
     setGameText(status, this.matchText);
-    const wait = this.matchReason === 'host' ? '等待玩家…' : '等待玩家…（到点由机器人补位）';
+    const wait = '等待玩家…';
     let html = info.players
       .map((p) => `<div class="row ${p.id === info.me ? 'me' : ''}"><span class="dot" style="background:${hex(p.look.jacket)}"></span><span class="nm">${esc(p.name)}</span><span>${p.id === info.me ? '你' : ''}</span></div>`)
       .join('');

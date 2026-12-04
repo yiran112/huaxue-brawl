@@ -71,7 +71,7 @@ export function drawTune(ui, gear) {
   ui.text(`${view.effect} / 级`, l + 18, foot + (compact ? 27 : 32), { size: 12, color: PALE, max });
   if (reason) ui.text(reason, l + 18, foot + (compact ? 41 : 51), { size: 12, color: '#ffc789', max });
   ribbon(ui, '改装', action, reason ? null : () => {
-    if (!profile.upgrade(gear, current.id)) ui.toast('改装币不足或节点尚未解锁', true);
+    if (!profile.upgrade(gear, current.id)) ui.toast('改装币不足', true);
     else if (profile.up(gear)[current.id] >= UP_MAX) ui.upSel = null;
     ui.invalidate();
   }, { primary: true, sub: reason ? '' : `⬢ ${view.cost}`, muted: !!reason || profile.parts < view.cost });

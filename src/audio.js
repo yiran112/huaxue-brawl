@@ -18,11 +18,18 @@ const UI_TONES = {
   blocked: [255, 165, 0.12],
 };
 
+const MUSIC_ALIAS = {
+  niseko: 'lumber', corbet: 'summit', blanche: 'glacier', pipe: 'aurora', streif: 'dusk',
+};
+
 function trackMusicId(trackId, theme, seed) {
-  if (trackId) return trackId;
-  // 随机赛道的配乐跟随场景，同一张随机图重开或重连时仍用同一首。
-  const choices = TRACKS.filter((track) => track.theme === theme);
-  return choices.length ? choices[(seed >>> 0) % choices.length].id : null;
+  let id = trackId;
+  if (!id) {
+    // 随机赛道的配乐跟随场景，同一张随机图重开或重连时仍用同一首。
+    const choices = TRACKS.filter((track) => track.theme === theme);
+    id = choices.length ? choices[(seed >>> 0) % choices.length].id : null;
+  }
+  return id ? MUSIC_ALIAS[id] || id : null;
 }
 
 // 备用比赛音乐：Joth 的《Black Diamond》（opengameart.org/content/black-diamond，CC0），

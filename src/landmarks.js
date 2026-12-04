@@ -674,8 +674,11 @@ export function buildLandmarks(course) {
   }
   for (const z of course.zones) {
     if (z.lake) continue;
-    const t = z.type === 'ice' ? ['冰面', '#2a7fd0', '#ffffff'] : ['深雪减速', '#e8eef8', '#2a3a55'];
-    roadSign(course, kit, group, z.d0 - 8, z.side || -1, ...t);
+    const t = z.type === 'ice' ? ['冰面', '#2a7fd0', '#ffffff'] : z.type === 'float' ? ['粉雪', '#e7f4ff', '#1a3358'] : ['深雪减速', '#e8eef8', '#2a3a55'];
+    roadSign(course, kit, group, z.d0 - 8, z.side || (z.band === 'center' ? 1 : -1), ...t);
+  }
+  for (const g of course.gaps) {
+    roadSign(course, kit, group, g.d - 18, -1, '冰裂缝', '#b9e6ff', '#10283f');
   }
   for (const a of course.avalanches) {
     for (const s of [-1, 1]) roadSign(course, kit, group, a.d0 - 24, s, '雪崩区', '#ffcf1a', '#2a1a00');

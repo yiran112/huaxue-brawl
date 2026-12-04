@@ -55,12 +55,14 @@ export class MiniUI {
     const h = window.innerHeight;
     const { width, height } = this.game.renderer.domElement;
     const lobby = this.game.state === 'menu' || this.game.state === 'boot';
-    const key = [w, h, width, height, lobby, insets.left, insets.right, insets.top, insets.bottom,
-      insets.capsule?.left, insets.capsule?.bottom].join(',');
+    const home = lobby && this.menuVisible && !this.matchVisible && !this.results && !this.game.replay?.on &&
+      this.tab === 'race' && !this.panelPage && this.racePick === 'home';
+    const key = [w, h, width, height, lobby, home, insets.left, insets.right, insets.top, insets.bottom,
+      insets.capsule?.left, insets.capsule?.top, insets.capsule?.bottom].join(',');
     if (key === this.layoutKey) return;
     this.layoutKey = key;
-    // 大厅按 1160×600 的逻辑画布缩放：基准越大，手机上每个模块显得越小（原来 1040×540 偏大）
-    this.scale = lobby ? Math.min(w / 1160, h / 600, 1) : 1;
+    // 首页按 720×360 手机构图，用固定倍率换算现有绘制单位。可用空间随屏幕变化。
+    this.scale = home ? .72 : lobby ? Math.min(w / 1160, h / 600, 1) : 1;
     this.w = w / this.scale;
     this.h = h / this.scale;
     this.l = 14 + insets.left / this.scale;

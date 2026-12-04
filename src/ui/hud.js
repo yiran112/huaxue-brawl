@@ -26,12 +26,12 @@ export const hudMethods = {
     $('pauseNote').textContent = note;
     $('btnRestart').classList.toggle('hidden', online);
     const q = $('btnQuit');
-    q.textContent = online ? '退出比赛，返回大厅' : '返回大厅';
+    q.textContent = online ? '退出比赛' : '返回大厅';
     q.classList.remove('armed');
   },
   armQuit() {
     const q = $('btnQuit');
-    q.textContent = '再点一次，确认退出';
+    q.textContent = '再点一次退出';
     q.classList.add('armed');
   },
   roundText() {

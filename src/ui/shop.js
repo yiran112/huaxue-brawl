@@ -19,7 +19,7 @@ export const shopMethods = {
     const id = (this.shopGear = this.shopPick());
     const nav = SHOW.shop.subs.map(([k, name, en]) => `<button aria-pressed="${k === this.shopSec}" data-act="ssec" data-id="${k}"><b>${name}</b><i>${en}</i></button>`).join('');
     const shelves = SHOW.shop.subs.slice(1).map(([r]) => this.shelfHtml(r, id)).join('');
-    return `<div class="sdrag" title="按住左右拖动，可以转动角色"></div><nav class="snav side-nav" aria-label="商城分类">${nav}</nav>
+    return `<div class="sdrag"></div><nav class="snav side-nav" aria-label="商城分类">${nav}</nav>
       <div class="spick sbar">${this.boxWin ? this.boxWinHtml() : this.shopInfoHtml(id)}</div>
       <div class="sright shelfCol"><div class="shelf colBody">${this.boxHtml()}${shelves}</div></div>${this.boxFx && this.boxWin ? this.boxFxHtml() : ''}`;
   },
@@ -32,7 +32,7 @@ export const shopMethods = {
     const P = this.game.profile;
     const worn = (this.game.look[c.slot] | 0) === c.i;
     const head = w.dup ? '已经有了' : w.tier === 'S' ? '传说外观！' : w.tier === 'A' ? '稀有外观！' : '开出新外观';
-    const line = w.dup ? `重复的外观折成雪花币，返还 ❄${BOX_REFUND}` : `已放进「角色」页的${c.slot === 'hat' ? '造型' : '饰品'}里`;
+    const line = w.dup ? `返还 ❄${BOX_REFUND}` : `已放入装扮 · ${c.slot === 'hat' ? '造型' : '饰品'}`;
     // 提示条在演出下面看不见，钱不够就直接把按钮灰掉
     let again = '';
     if (!P.boxDone()) again = P.coins < BOX_COST ? `<button class="sbtn off" disabled><b>再开一次</b><i>还差 ❄${BOX_COST - P.coins}</i></button>` : `<button class="sbtn" data-act="box"><b>再开一次</b><i>❄ ${BOX_COST}</i></button>`;
@@ -68,7 +68,7 @@ export const shopMethods = {
       state = P.coins < cost ? `还差 ❄${cost - P.coins}` : '可购买';
       btn = `<button class="sbtn main ${confirm ? 'confirm' : ''} ${P.coins < cost ? 'poor' : ''}" data-act="buy" data-key="${key}" data-v="${id}"><b>${confirm ? '确认购买' : '购买'}</b><i>❄ ${cost}</i></button>`;
     }
-    const cmp = id === cur ? '' : `<em>属性右上角是和正在用的「${esc((GEAR[cur] || GEAR.ski).name)}」（含改装）相比</em>`;
+    const cmp = id === cur ? '' : `<em>对比正在用的「${esc((GEAR[cur] || GEAR.ski).name)}」</em>`;
     return `<div class="sihead"><div class="sbadge">${G.icon}</div>
         <div class="sname"><small>${rarityToken(G.rarity)} ${RARITY[G.rarity].name} · ${state}<button class="slink" data-act="toGarage" data-id="${id}">去车库 ›</button></small><b>${G.name}</b></div>${btn}</div>
       <p class="sdesc">${G.desc}${cmp}</p>
@@ -81,7 +81,7 @@ export const shopMethods = {
     const c = cosmeticOf(w.key);
     const worn = (this.game.look[c.slot] | 0) === c.i;
     const wear = w.dup || worn ? '' : '<button class="sbtn main" data-act="boxWear"><b>立即佩戴</b><i>WEAR</i></button>';
-    const line = w.dup ? `已经有了，折成雪花币返还 ❄${BOX_REFUND}` : `已放进「角色」页的${c.slot === 'hat' ? '造型' : '饰品'}里`;
+    const line = w.dup ? `返还 ❄${BOX_REFUND}` : `已放入装扮 · ${c.slot === 'hat' ? '造型' : '饰品'}`;
     return `<div class="bwin r${w.tier}"><div class="bwic">${c.icon}</div>
       <div class="sname"><small>${w.dup ? '重复' : '开出新外观！'} · ${rarityToken(w.tier)} ${RARITY[w.tier].name} · ${c.part}</small><b>${esc(c.name)}</b><span>${line}</span></div>
       <div class="bwact">${wear}<button class="sbtn" data-act="boxOk"><b>好的</b><i>OK</i></button></div></div>`;
@@ -102,7 +102,7 @@ export const shopMethods = {
     }
     return `<section class="shsec" data-sec="box"><header class="shhead"><b>雪花补给箱</b><span>已收集 ${got} / ${BOX_POOL.length}</span></header>
       <div class="boxban"><div class="bart"><span>🎁</span></div>
-        <div class="btx"><b class="bttl">外观抽奖</b><small>随机开出一件外观，重复的返还 ❄${BOX_REFUND}</small><div class="bodds">${odds}</div>${btn}</div></div></section>`;
+        <div class="btx"><b class="bttl">外观抽奖</b><small>重复返还 ❄${BOX_REFUND}</small><div class="bodds">${odds}</div>${btn}</div></div></section>`;
   },
 
   // 一档稀有度的货架：白底商品卡排成格子，右下角一条黄色斜切价签

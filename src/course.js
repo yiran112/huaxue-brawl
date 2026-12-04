@@ -91,7 +91,10 @@ const LOD_HOLD = 15; // 精模 / 替身来回切换的缓冲：进 treeNear 换�
 const ARCH_START_R = 14;
 const ARCH_FINISH_R = 12.5;
 // 每种坡地 [坡前占用, 坡后占用] 的长度
-const FEATURE_SPEC = { jump: [40, 70], big: [50, 125], drop: [62, 105], rollers: [15, 125] };
+const FEATURE_SPEC = {
+  jump: [40, 70], big: [50, 125], drop: [62, 105], rollers: [15, 125],
+  kicker: [55, 140], gap: [40, 56], pipe: [24, 40],
+};
 
 // 0..1 的斜坡，两头各 25% 缓入缓出；最大斜率是平均斜率的 1.33 倍
 function ramp(q) {
@@ -333,7 +336,14 @@ export class Course {
     this.jumps = [];
     this.drops = [];
     this.rollers = [];
+    this.gaps = []; // 冰裂缝：中间裂开，两侧还能绕
+    this.pipes = []; // 半管：道心平，两侧壁立起来
     this.features = [];
+    this.pins = []; // 雪道宽窄 { d0, d1, w, blend }
+    this.pitches = []; // 坡度倍率
+    this.walls = []; // 路外岩壁更陡
+    this.barren = []; // 这一段不长树（石头还在）
+    this.opens = []; // 这一段路旁清空，冰川那种开阔地
     // 地标、地表区、加速带、移动障碍、雪崩。用单独的随机数，原有的地形布局不受影响
     this.xrng = mulberry32((seed ^ 0x5bd1e995) | 0);
     this.busy = []; // 已占用的区段 { d0, d1, solid }：solid 的地方不放跳台、也不在道内放树和石头
@@ -345,6 +355,7 @@ export class Course {
     this.exclusions = []; // 不许长树、放石头的圆 { x, z, r }
     this.bands = []; // 不许长树的带状区（隧道两侧）{ d0, d1, u }
     this.anims = []; // 每帧动画（缆车等）
+    this.planShape();
     this.planBranches();
     this.planLandmarks();
     this.planFeatures();
@@ -608,6 +619,22 @@ export class Course {
     return { x: this.cx(d), d, yaw: Math.atan2(-(this.cx(d + 6) - this.cx(d - 6)) / 12, 1) };
   }
 
+  // 手工赛道的宽窄、坡度、岩壁。随机赛道这些都是空的，原来的地形不受影响
+  planShape() {
+    const L = this.L;
+    const span = (list) => (list || []).map((s) => ({
+      ...s,
+      d0: s.at * L,
+      d1: s.at * L + s.len,
+      blend: s.blend ?? 42,
+    }));
+    this.pins = span(this.def?.width);
+    this.pitches = span(this.def?.pitch);
+    this.walls = span(this.def?.walls);
+    this.barren = span(this.def?.barren);
+    this.opens = span(this.def?.open);
+  }
+
   // ---------- 特殊坡地 ----------
   planFeatures() {
     const rng = this.rng;
@@ -617,7 +644,10 @@ export class Course {
       // 手工赛道：按设计的位置放，撞上岔路 / 地标就顺延
       let minD = 250;
       for (const f of this.def.features.slice().sort((a, b) => a.at - b.at)) {
-        const [pre, post] = SPEC[f.type];
+        const spec = SPEC[f.type];
+        if (!spec) continue;
+        const [pre, post0] = spec;
+        const post = Math.max(post0, f.len || 0, (f.hole || 0) + 24);
         let d = Math.max(f.at * L, minD);
         for (let g = 0; g < 20; g++) {
           const e = this.blockedUntil(d - pre, d + post);
@@ -625,7 +655,7 @@ export class Course {
           d = e + pre + 5;
         }
         if (d < 250 || d + post > L - 250) continue;
-        this.addFeature(f.type, d, rng);
+        this.addFeature(f.type, d, rng, f);
         minD = d + post + 80;
       }
       return;
@@ -652,13 +682,24 @@ export class Course {
     }
   }
 
-  addFeature(kind, d, rng) {
+  addFeature(kind, d, rng, spec = {}) {
     const [pre, post] = FEATURE_SPEC[kind];
+    let span = post;
     if (kind === 'jump') this.jumps.push({ d, len: 15 + rng() * 6, h: 3.4 + rng() * 1.8, big: false });
     else if (kind === 'big') this.jumps.push({ d, len: 24, h: 7.6 + rng() * 1.2, big: true });
-    else if (kind === 'drop') this.drops.push({ d, len: 7, h: 10 + rng() * 3 });
-    else this.rollers.push({ d, len: 108, amp: 1.9, period: 18 });
-    this.features.push({ type: kind, d, pre, post });
+    else if (kind === 'kicker') this.jumps.push({ d, len: spec.len || 30, h: spec.h || 12, big: true, kicker: true });
+    else if (kind === 'drop') this.drops.push({ d, len: spec.len || 7, h: spec.h || 10 + rng() * 3 });
+    else if (kind === 'gap') {
+      const gap = { d, span: spec.span ?? 0.46, hole: spec.hole ?? 22, depth: spec.depth ?? 12, lip: spec.lip ?? 4.4 };
+      this.gaps.push(gap);
+      this.jumps.push({ d, len: 15, h: gap.lip, big: false, span: gap.span, gap: gap.hole });
+      span = gap.hole + 24;
+    } else if (kind === 'pipe') {
+      const pipe = { d, len: spec.len || 260, wall: spec.wall || 8 };
+      this.pipes.push(pipe);
+      span = pipe.len;
+    } else this.rollers.push({ d, len: spec.len || 108, amp: spec.amp || 1.9, period: spec.period || 18 });
+    this.features.push({ type: kind, d, pre, post: span });
   }
 
   // [a, b] 段如果压到岔路区或实心地标，返回挡路那一段之后可以重新开始的位置；不挡返回 0
@@ -755,7 +796,7 @@ export class Course {
     if (lm.type === 'village') {
       solid(d0 - 4, d0 + 16);
       m.gateD = d0 + 6;
-      m.name = ['雪松村', '白桦村', '小熊镇', '松果村', '暖炉村'][Math.floor(rng() * 5)];
+      m.name = lm.name || ['雪松村', '白桦村', '小熊镇', '松果村', '暖炉村'][Math.floor(rng() * 5)];
       for (let k = 0; k < 7; k++) {
         const d = d0 + 26 + k * 20 + rng() * 6;
         const s = k % 2 ? side : -side;
@@ -819,6 +860,7 @@ export class Course {
     const def = this.def;
     const L = this.L;
     const rng = this.xrng;
+    for (const o of this.opens) this.bands.push({ d0: o.d0, d1: o.d1, u: o.u ?? 34 });
     const zones = def
       ? def.zones || []
       : [
@@ -826,9 +868,9 @@ export class Course {
           ...(rng() < 0.35 ? [{ type: 'powder', at: 0.2 + rng() * 0.6, len: 130 + rng() * 60, side: rng() < 0.5 ? -1 : 1 }] : []),
         ];
     for (const z of zones) {
-      const d0 = this.freeSpot(z.at * L, z.len, { lip: true, margin: 10 });
+      const d0 = z.overlap ? clamp(z.at * L, 220, L - z.len - 80) : this.freeSpot(z.at * L, z.len, { lip: true, margin: 10 });
       if (d0 === null) continue;
-      this.zones.push({ type: z.type, d0, d1: d0 + z.len, side: z.side | 0 });
+      this.zones.push({ type: z.type, d0, d1: d0 + z.len, side: z.side | 0, band: z.band || '', inner: z.inner || 0 });
       this.busy.push({ d0, d1: d0 + z.len, solid: false });
     }
     const nPad = 2 + Math.floor(rng() * 2);
@@ -850,17 +892,47 @@ export class Course {
     }
   }
 
-  // 地表类型：0 普通雪 / 1 冰面（滑、难转向）/ 2 深雪（慢）
+  // 这一段是不是整片开阔地（冰川）。1 表示路外改成缓坡，不再立起岩壁
+  openAlong(d) {
+    let k = 0;
+    for (let i = 0; i < this.opens.length; i++) {
+      const o = this.opens[i];
+      if (d <= o.d0 || d >= o.d1) continue;
+      k = Math.max(k, smooth(o.d0, o.d0 + 50, d) * (1 - smooth(o.d1 - 50, o.d1, d)));
+    }
+    return k;
+  }
+
+  // 开阔地里，贴着雪道的这一侧有多好滑：1 是不减速的雪原
+  openCalm(d, u) {
+    let k = 0;
+    for (let i = 0; i < this.opens.length; i++) {
+      const o = this.opens[i];
+      if (d <= o.d0 || d >= o.d1 || u <= 0) continue;
+      const along = smooth(o.d0, o.d0 + 40, d) * (1 - smooth(o.d1 - 40, o.d1, d));
+      const reach = o.reach ?? 70;
+      const across = 1 - smooth(reach * 0.65, reach, u);
+      k = Math.max(k, along * across);
+    }
+    return k;
+  }
+
+  // 地表类型：0 普通雪 / 1 冰面（滑、难转向）/ 2 深雪（慢）/ 3 粉雪（浮起来，更快）
   surfaceKind(x, d) {
     const Z = this.zones;
     for (let i = 0; i < Z.length; i++) {
       const z = Z[i];
       if (d < z.d0 || d > z.d1) continue;
       const off = x - this.cx(d);
+      const a = off < 0 ? -off : off;
       const w = this.halfWidth(d);
-      if ((off < 0 ? -off : off) > w + (z.lake ? 8 : 0.5)) return 0;
+      if (a > w + (z.lake ? 8 : 0.5)) return 0;
       if (z.side && off * z.side < w * 0.05) return 0;
-      return z.type === 'ice' ? 1 : 2;
+      if (z.band === 'edge' && a < w * (z.inner || 0.36)) continue;
+      if (z.band === 'center' && a > w * (z.inner || 0.5)) continue;
+      if (z.type === 'ice') return 1;
+      if (z.type === 'float') return 3;
+      return 2;
     }
     return 0;
   }
@@ -908,6 +980,11 @@ export class Course {
     const p = this.p;
     let s = 0.3 + 0.1 * Math.sin(d * 0.0071 + p[0]) + 0.07 * Math.sin(d * 0.0173 + p[1]) + 0.035 * Math.sin(d * 0.041 + p[2]);
     if (this.def?.practice) s = 0.24 + 0.037 * Math.sin(d / 58) + 0.033 * Math.sin(d / 126);
+    for (let i = 0; i < this.pitches.length; i++) {
+      const pitch = this.pitches[i];
+      const k = smooth(pitch.d0 - pitch.blend, pitch.d0, d) * (1 - smooth(pitch.d1, pitch.d1 + pitch.blend, d));
+      if (k > 0) s *= 1 + (pitch.mul - 1) * k;
+    }
     // 断崖：先放平成一段平台，再陡降
     const D = this.drops;
     for (let i = 0; i < D.length; i++) {
@@ -959,6 +1036,11 @@ export class Course {
     w = lerp(22, w, smooth(-20, 140, d));
     w = lerp(w, 13, smooth(this.L - 170, this.L - 50, d));
     w = lerp(w, 30, smooth(this.L + 8, this.L + 70, d));
+    for (let i = 0; i < this.pins.length; i++) {
+      const pin = this.pins[i];
+      const k = smooth(pin.d0 - pin.blend, pin.d0, d) * (1 - smooth(pin.d1, pin.d1 + pin.blend, d));
+      if (k > 0) w = lerp(w, pin.w, k);
+    }
     return w;
   }
 
@@ -980,16 +1062,30 @@ export class Course {
     h += 0.001 * ac * ac;
     if (u > 0) {
       const uu = u < 90 ? u : 90;
-      h += uu * 0.3 + uu * uu * 0.022;
-      if (u > 90) h += (u - 90) * 1.2;
-      h += smooth(0, 30, u) * (n(x * 0.017 + 31, z * 0.017 + 7) - 0.5) * 22;
+      let rise = uu * 0.3 + uu * uu * 0.022;
+      for (let i = 0; i < this.walls.length; i++) {
+        const wall = this.walls[i];
+        if (d <= wall.d0 || d >= wall.d1) continue;
+        const k = smooth(wall.d0, wall.d0 + wall.blend, d) * (1 - smooth(wall.d1 - wall.blend, wall.d1, d));
+        if (k > 0) rise = lerp(rise, uu * wall.steep + uu * uu * 0.06, k);
+      }
+      const open = this.openAlong(d);
+      if (open > 0) {
+        const far = Math.max(0, uu - 36);
+        rise = lerp(rise, uu * 0.045 + far * far * 0.0035, open);
+      }
+      h += rise;
+      if (u > 90) h += (u - 90) * 1.2 * (1 - open);
+      h += smooth(0, 30, u) * (n(x * 0.017 + 31, z * 0.017 + 7) - 0.5) * 22 * (1 - open);
     }
     const jumps = this.jumps;
     for (let i = 0; i < jumps.length; i++) {
       const j = jumps[i];
       const t = d - j.d;
       if (t > -j.len && t < 4) {
-        const lat = j.big ? 1 - smooth(w * 0.62, w * 0.95, a) : 1 - smooth(w * 0.55, w * 0.92, a);
+        const lat = j.span != null
+          ? 1 - smooth(w * j.span, w * j.span + 3.5, a)
+          : j.big ? 1 - smooth(w * 0.62, w * 0.95, a) : 1 - smooth(w * 0.55, w * 0.92, a);
         let k;
         if (t <= 0) {
           const s = 1 + t / j.len;
@@ -1010,12 +1106,32 @@ export class Course {
         h += r.amp * env * (0.5 - 0.5 * Math.cos((TAU * t) / r.period)) * (1 - smooth(w * 0.8, w * 1.05, a));
       }
     }
+    const G = this.gaps;
+    for (let i = 0; i < G.length; i++) {
+      const g = G[i];
+      const t = d - g.d;
+      if (t > 5 && t < g.hole) {
+        const along = Math.sin((Math.PI * (t - 5)) / (g.hole - 5));
+        const lat = 1 - smooth(w * g.span, w * g.span + 3.5, a);
+        h -= g.depth * along * lat;
+      }
+    }
+    const P = this.pipes;
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i];
+      const t = d - p.d;
+      if (t > 0 && t < p.len) {
+        const env = smooth(0, 36, t) * (1 - smooth(p.len - 36, p.len, t));
+        const q = a / Math.max(10, w);
+        if (q > 0.4) h += p.wall * smooth(0.4, 0.9, q) ** 2 * env;
+      }
+    }
     return h;
   }
 
   // 会把人“抛”起来的地方：跳台口、断崖边、波浪坡。
   // 这些位置地面突然让开时，选手保留原来的速度方向飞出去；别处仍然贴地滑，免得满地乱蹦
-  liftZone(d) {
+  liftZone(d, x) {
     const J = this.jumps;
     for (let i = 0; i < J.length; i++) {
       const t = d - J[i].d;
@@ -1031,13 +1147,22 @@ export class Course {
       const t = d - R[i].d;
       if (t > 0 && t < R[i].len) return true;
     }
+    if (x != null && this.pipes.length) {
+      const a = Math.abs(x - this.cx(d));
+      const w = this.halfWidth(d);
+      for (let i = 0; i < this.pipes.length; i++) {
+        const p = this.pipes[i];
+        const t = d - p.d;
+        if (t > 30 && t < p.len - 30 && a > w * 0.72) return true;
+      }
+    }
     return false;
   }
 
   // d 如果落在跳台 / 断崖之后的滞空段里，返回这一段结束的位置；否则原样返回
   airZoneEnd(d) {
     for (const j of this.jumps) {
-      const end = j.d + (j.big ? 70 : 40);
+      const end = j.d + (j.kicker ? 130 : j.gap ? j.gap + 20 : j.big ? 70 : 40);
       if (d > j.d - 4 && d < end) return end;
     }
     for (const f of this.drops) {
@@ -1050,16 +1175,31 @@ export class Course {
   // 地表着色用：0 普通 / 1 冰道 / 2 断崖岩面 / 3 跳台 / 4 大跳台 / 5 波浪坡的包顶 / 6 冰面 / 7 深雪。调用前需先 offTrack(x,d)
   tintAt(x, d) {
     if (this._us < 0.5 && this._um > 0.5 && d > this._br.dIce) return 1;
+    const half = this.halfWidth(d);
+    const ax = Math.abs(x - this.cx(d));
+    for (const g of this.gaps) {
+      const t = d - g.d;
+      if (t > 6 && t < g.hole - 2 && ax < half * g.span) return 2;
+    }
     for (const z of this.zones) {
       if (d < z.d0 || d > z.d1) continue;
       if (this._um > (z.lake ? 16 : 0.3)) break;
-      if (z.side && (x - this.cx(d)) * z.side < this.halfWidth(d) * 0.05) break;
-      return z.type === 'ice' ? 6 : 7;
+      if (z.side && (x - this.cx(d)) * z.side < half * 0.05) break;
+      if (z.band === 'edge' && ax < half * (z.inner || 0.36)) continue;
+      if (z.band === 'center' && ax > half * (z.inner || 0.5)) continue;
+      if (z.type === 'ice') return 6;
+      if (z.type === 'float') return 8;
+      return 7;
     }
     if (this._um > 0) return 0;
     for (const f of this.drops) if (d > f.d - 0.5 && d < f.d + f.len + 1) return 2;
     for (const j of this.jumps) {
-      if (d > j.d - 7 && d < j.d + 1 && Math.abs(x - this.cx(d)) < this.halfWidth(d) * (j.big ? 0.72 : 0.64)) return j.big ? 4 : 3;
+      const lim = j.span != null ? half * j.span : half * (j.big ? 0.72 : 0.64);
+      if (d > j.d - 7 && d < j.d + 1 && ax < lim) return j.big ? 4 : 3;
+    }
+    for (const p of this.pipes) {
+      const t = d - p.d;
+      if (t > 30 && t < p.len - 30 && ax > half * 0.78) return 3;
     }
     // 波浪坡：每个雪包的顶上刷一道绿，远远就能看出起伏
     for (const r of this.rollers) {
@@ -1120,6 +1260,8 @@ export class Course {
     for (const r of this.busy) if (r.solid && d > r.d0 - 14 && d < r.d1 + 10) return true;
     for (const m of this.movers) if (Math.abs(d - m.d) < 22) return true;
     for (const z of this.zones) if (d > z.d0 - 10 && d < z.d1 + 10) return true;
+    for (const b of this.barren) if (d > b.d0 && d < b.d1) return true;
+    for (const o of this.opens) if (d > o.d0 && d < o.d1) return true;
     return false;
   }
 
@@ -1221,6 +1363,11 @@ export class Course {
       // 海拔表每 STEP 米一个点，行取在整数米上就和它完全重合
       const ds = [];
       for (let d = Math.ceil(f.d - 4); d <= f.d + f.len + 6; d++) ds.push(d);
+      zones.push(ds);
+    }
+    for (const g of this.gaps) {
+      const ds = [];
+      for (let d = Math.floor(g.d - 2); d <= g.d + g.hole + 4; d++) ds.push(d);
       zones.push(ds);
     }
     const out = [];
@@ -1377,6 +1524,7 @@ export class Course {
       else if (tc === 5) tmp.lerp(rollCol, 0.5);
       else if (tc === 6) tmp.copy(lakeCol).lerp(lakeCol2, smooth(0.35, 0.75, this.noise(x * 0.07 + 3, z * 0.25)));
       else if (tc === 7) tmp.lerp(powderCol, 0.5).multiplyScalar(0.86 + 0.16 * this.noise(x * 0.45 + 9, z * 0.45));
+      else if (tc === 8) tmp.lerp(new THREE.Color(0xc5dcff), 0.86).multiplyScalar(1.05);
       if (practice) {
         const drift = snowSurface[i * 4 + 3];
         const wind = this.noise(x * 0.26, z * 0.14);
@@ -1482,6 +1630,11 @@ export class Course {
 
     const finishX = this.cx(this.L);
     const addTree = (x, z, scale, collide) => {
+      const td = -z;
+      for (let i = 0; i < this.barren.length; i++) {
+        const b = this.barren[i];
+        if (td > b.d0 && td < b.d1 && Math.abs(x - this.cx(td)) - this.halfWidth(td) < (b.u ?? 24)) return;
+      }
       let variant = rng() < 0.3 ? 1 : 0;
       const ry = rng() * 6.28;
       const sy = scale * (0.9 + rng() * 0.3);

@@ -2,11 +2,12 @@ import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { build } from 'vite';
+import { wechatApiOrigin } from './wechat-origin.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const project = JSON.parse(await readFile(resolve(root, 'wechat/project.config.json'), 'utf8'));
 const appid = process.env.WECHAT_GAME_APPID || project.appid;
-const apiOrigin = process.env.WECHAT_API_ORIGIN || '';
+const apiOrigin = wechatApiOrigin();
 const outDir = resolve(root, process.env.WECHAT_OUT_DIR || 'dist-wechat');
 const localProject = await readFile(resolve(outDir, 'project.config.json'), 'utf8')
   .then((source) => JSON.parse(source.replace(/^\uFEFF/, '')), (error) => {
@@ -14,9 +15,6 @@ const localProject = await readFile(resolve(outDir, 'project.config.json'), 'utf
     return {};
   });
 if (appid !== 'touristappid' && !/^wx[0-9a-f]{16}$/.test(appid)) throw new Error('WECHAT_GAME_APPID 格式不正确');
-if (apiOrigin && !/^https:\/\/[a-z0-9.-]+$/i.test(apiOrigin)) {
-  throw new Error('WECHAT_API_ORIGIN 需要填写 HTTPS 服务域名，例如 https://snow.example.com');
-}
 
 const files = new Map();
 const icons = (await readdir(resolve(root, 'public/art/icons'))).filter((name) => /^[a-z0-9-]+\.png$/.test(name));
@@ -80,7 +78,7 @@ await build({
       if (main >= 4_000_000 || sizes.some((size) => size >= 4_000_000) || base >= 20_000_000) {
         this.error('微信小游戏包体超出构建预算');
       }
-      console.log(`微信小游戏主包 ${(main / 1e6).toFixed(2)} MB，总计 ${(base / 1e6).toFixed(2)} MB`);
+      console.log(`微信小游戏主包 ${(main / 1e6).toFixed(2)} MB，总计 ${(base / 1e6).toFixed(2)} MB · ${apiOrigin ? '联机 ' + apiOrigin : '单机包（不联机）'}`);
     },
   }],
   build: {

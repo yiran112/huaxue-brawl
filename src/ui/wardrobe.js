@@ -32,12 +32,12 @@ export const wardrobeMethods = {
     }).join('');
     const tiles = options.map((option, i) => wardrobeTile(game, field, option, i, focused === option, this.tab === 'look')).join('');
     return `<nav class="wardrobe-nav side-nav" aria-label="装扮分类">${nav}</nav>
-      <div class="wardrobe-stage sdrag" title="拖动旋转角色"><span>↔ 拖动旋转</span></div>
+      <div class="wardrobe-stage sdrag"></div>
       <section class="wardrobe-catalog" aria-label="${part.title}">
         <h2>${part.title}</h2>
         <div class="wardrobe-list colBody"><div class="wardrobe-grid${part.swatches ? ' swatches' : ''}">${tiles}</div></div>
       </section>
-      <div class="wardrobe-detail" aria-live="polite"><b>${esc(focused.name)}</b><span>${detail}</span></div>
+      <div class="wardrobe-detail" aria-live="polite"><b>${esc(focused.name)}</b>${detail ? `<span>${detail}</span>` : ''}</div>
       <div class="wardrobe-action"><button class="wardrobe-primary" data-act="${focused.owned ? 'wardrobeWear' : 'toBox'}" ${focused.equipped ? 'disabled' : ''}>${label}</button></div>`;
   },
 

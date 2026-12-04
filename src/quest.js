@@ -21,20 +21,20 @@ const short = (n) => {
 
 // 每日任务：图标 + 一句怎么做
 const TASK_META = {
-  race3: ['🏁', '什么模式都行，打完一场算一次'],
-  hit5: ['💥', '比赛里用道具把对手打飞'],
-  flip10: ['🤸', '腾空时按住 空格 / E 后空翻，Q 前空翻'],
-  drift8: ['💨', 'Shift + 方向漂移，蓄满后松开喷射'],
-  short2: ['🧱', '收到 100 km/h 以下，连漂两个弯钻进石墙窄口'],
-  podium2: ['🏅', '至少 3 人参赛，完赛并进入前三'],
-  win1: ['🥇', '至少 4 人参赛，拿下第一名'],
-  modes2: ['🎮', '今天玩过两种不同的玩法'],
-  pad6: ['⏩', '冲过地上闪着箭头的加速带'],
-  cup1: ['🏅', '在首页打开「排位赛」，打完一场'],
-  chain4: ['🔗', '一招接一招，把倍率叠到 ×4 再结算'],
-  skill20k: ['✨', '今天各场比赛的技巧分加在一起'],
-  spin5: ['🌪️', '腾空时 Shift + A / D 转体'],
-  grab5: ['✋', '腾空时按住 S 抓板，落地前松开'],
+  race3: ['🏁', '任意模式都算'],
+  hit5: ['💥', '用道具打飞对手'],
+  flip10: ['🤸', '空中按住 空格 / E 后翻 · Q 前翻'],
+  drift8: ['💨', 'Shift + 方向漂移 · 蓄满松开'],
+  short2: ['🧱', '减到 100 km/h 内 · 漂过石墙窄口'],
+  podium2: ['🏅', '至少 3 人参赛 · 完赛进前三'],
+  win1: ['🥇', '至少 4 人参赛'],
+  modes2: ['🎮', '换个模式再比一场'],
+  pad6: ['⏩', '认准地上闪烁的箭头'],
+  cup1: ['🏅', '首页点「排位赛」'],
+  chain4: ['🔗', '连做 4 招不断档 · 别摔'],
+  skill20k: ['✨', '空翻、转体、抓板、漂移都算分'],
+  spin5: ['🌪️', '空中 Shift + A / D'],
+  grab5: ['✋', '空中按住 S · 落地前松开'],
 };
 // 任务按统计字段分成四类：[名字, 配色]
 const TASK_KIND = {
@@ -167,7 +167,7 @@ export class Quest {
   render() {
     const tops = [...this.el.querySelectorAll('.qbody')].map((x) => x.scrollTop);
     const P = this.ui.game.profile;
-    this.el.innerHTML = `<header class="ptop">${pageTop('任务', P.coins, { act: 'close', sub: '每天回来看看 · 本地时间 0 点刷新' })}</header>
+    this.el.innerHTML = `<header class="ptop">${pageTop('任务', P.coins, { act: 'close' })}</header>
       <div class="qgrid">${this.dayHtml()}${this.weekHtml()}${this.nextHtml()}</div>`;
     applyGameIcons(this.el);
     this.el.querySelectorAll('.qbody').forEach((x, i) => (x.scrollTop = tops[i] || 0));
@@ -206,7 +206,7 @@ export class Quest {
       </header>
       <div class="qbody">${rows}
         <div class="qbox ${bonus ? 'got' : ''}">
-          <div class="qboxHead"><span class="qlock">${bonus ? '🎁' : '🔒'}</span><div><b>全勤奖励</b><small>${bonus ? '今天的三个任务都做完了，奖励已到账' : `做完全部三个任务自动发放 · ${done} / ${tasks.length}`}</small></div></div>
+          <div class="qboxHead"><span class="qlock">${bonus ? '🎁' : '🔒'}</span><div><b>全勤奖励</b><small>${bonus ? '奖励已到账' : '做完全部任务自动发放'}</small></div></div>
           <div class="qtiles">
             <div class="qtile"><span>❄</span><b>+${TASK_BONUS}</b><small>雪花币</small></div>
             <div class="qtile"><span>${PART_ICON}</span><b>+${TASK_BONUS_PARTS}</b><small>改装币</small></div>
@@ -256,7 +256,7 @@ export class Quest {
         label = `${num(pts)} / ${num(need)} · 超过第 ${tier} 名`;
       } else if (!pr.rank) {
         pct = 0;
-        label = '拿到积分就能上榜';
+        label = '有积分即上榜';
       } else {
         pct = 100;
         label = `${num(pts)} 分`;
@@ -274,18 +274,17 @@ export class Quest {
         tone: 'p',
         kind: '积分榜',
         name: '赛季积分',
-        desc: '快速赛、联机赛（至少 4 人，普通或困难）完赛按名次计分',
+        desc: '快速赛、联机赛按名次计分 · 4 人起 · 普通以上难度',
         pct,
         label,
         pill: rankText(pr),
-        sub: `<small>${online && pr.rank ? (reward ? `当前可得 ❄${reward}` : '50 名以内才有奖励') : ''}</small>${see('points')}`,
+        sub: `<small>${online && pr.rank ? (reward ? `当前可得 ❄${reward}` : '前 50 名有奖励') : ''}</small>${see('points')}`,
       }) +
       row({
         icon: '💥',
         tone: 'r',
         kind: '击飞榜',
         name: '本周击飞',
-        desc: '上面这些比赛里击飞对手的次数，只排名',
         pct: online && topHits ? (hits / topHits) * 100 : null,
         label: online && topHits ? `${num(hits)} 次 · 第 1 名 ${num(topHits)} 次` : `${num(hits)} 次`,
         pill: rankText(hr),
@@ -296,7 +295,7 @@ export class Quest {
         tone: 'b',
         kind: '计时榜',
         name: '计时赛最好成绩',
-        desc: '固定赛道的计时赛，比的是用时 ÷ 金牌时间',
+        desc: '固定赛道计时赛 · 用时 ÷ 金牌时间',
         pct: mine.tt ? (1 / mine.tt) * 100 : null,
         label: mine.tt ? `${fmtTime(mine.ttTime)} · ${ttTrack ? esc(ttTrack.name) : '固定赛道'} · 金牌时间的 ${mine.tt.toFixed(2)} 倍` : '本周还没有成绩',
         pill: rankText(tr),
@@ -313,7 +312,7 @@ export class Quest {
       </header>
       <div class="qbody">${rows}
         <div class="qbox">
-          <div class="qboxHead"><span class="qlock">🏆</span><div><b>赛季奖励</b><small>按积分榜名次，每周一 0 点（北京时间）换季后联网发放</small></div></div>
+          <div class="qboxHead"><span class="qlock">🏆</span><div><b>赛季奖励</b><small>按积分榜名次，换季后联网发放</small></div></div>
           <div class="qtiles">${tiles}</div>
         </div>
       </div>
@@ -330,15 +329,10 @@ export class Quest {
         return `<div class="qitem"><span class="qic sm ${m.tone}">${m.icon}</span><div><b>${esc(t.name)}</b><small>${esc(m.tip)}</small></div></div>`;
       })
       .join('');
-    const rule = (icon, title, text) => `<div class="qitem"><span class="qic sm n">${icon}</span><div><b>${title}</b><small>${text}</small></div></div>`;
     return `<section class="qcard next">
-      <header class="qhead"><small>提前看看</small><b>明天</b><span class="qcd">${dailyLeft()}后刷新</span></header>
+      <header class="qhead"><small>预告</small><b>明天</b><span class="qcd">${dailyLeft()}后刷新</span></header>
       <div class="qbody">${items}
-        <div class="qsep">怎么算</div>
-        ${rule('❄', `每个任务 ❄${TASK_COINS} + ${TASK_PARTS} 改装币 + ${TASK_XP} 经验`, '进度在每场比赛结算时累加')}
-        ${rule('🎁', `全部做完再送 ❄${TASK_BONUS} + ${TASK_BONUS_PARTS} 改装币`, '一天一次')}
-        ${rule('📬', '奖励自动到账', '不用手动领取，结算页会列出来')}
-        <p class="qnote">没做完的任务不会留到第二天。</p>
+        <p class="qnote">没做完的任务不会留到明天</p>
       </div>
     </section>`;
   }
@@ -381,7 +375,7 @@ function trackHtml(info) {
     })
     .join('');
   return `<div class="spick ltrack"><div class="lthead" id="level-rewards-title"><b>等级奖励</b></div>
-    <div class="ltlist" role="region" aria-labelledby="level-rewards-title" tabindex="0" title="按住左右拖动，可以翻看更多等级">${cells}</div></div>`;
+    <div class="ltlist" role="region" aria-labelledby="level-rewards-title" tabindex="0" title="拖动查看更多等级">${cells}</div></div>`;
 }
 
 export function bindLevelRewards(track) {
@@ -407,7 +401,7 @@ function homeView(ui, P) {
   const done = tasks.filter((t) => t.done).length;
   const got = ACHIEVEMENTS.filter((a) => P.data.ach[a.id]).length;
   const s = P.data.stats;
-  let body = `<div class="ssec">称号<small>达成部分成就后解锁</small></div><div class="field"><div class="opts">
+  let body = `<div class="ssec">称号<small>来自成就</small></div><div class="field"><div class="opts">
     <button class="${!P.data.title ? 'on' : ''}" data-act="title" data-v="">无</button>
     ${titles.map((t) => `<button class="${P.data.title === t ? 'on' : ''}" data-act="title" data-v="${esc(t)}">${esc(t)}</button>`).join('')}
     ${titles.length ? '' : '<span class="note">还没有称号</span>'}</div></div>`;
@@ -431,7 +425,7 @@ function homeView(ui, P) {
     ['🚀', short(s.maxSpeed), '最高时速'],
     ['🎖️', rv.name, '段位'],
   ];
-  body += `<div class="ssec">生涯速览<small>完整数据在「生涯」里</small></div>
+  body += `<div class="ssec">生涯速览</div>
     <div class="gsmini">${strip.map(([ic, v, name]) => `<div class="gs"><span>${ic}</span><b>${v}</b><small>${name}</small></div>`).join('')}</div>`;
   return { head, tags, body, extra: trackHtml(info), cls: '' };
 }
@@ -527,14 +521,13 @@ function achView(ui, P) {
   const sel = ACH_MAP[ui.achSel];
   const head = {
     badge: '🏆',
-    small: '成就 · 达成时自动发放雪花币',
+    small: '成就',
     name: `${got} <i>/ ${total}</i>`,
     side: `已拿到 <b>❄ ${num(coins)}</b>`,
     bar: `<div class="sxp"><div class="xpbar"><i style="width:${(got / total) * 100}%"></i></div><span>${Math.round((got / total) * 100)}%</span></div>`,
   };
   const tags = [
     [`称号 ${P.titles().length} / ${titleAll}`, 'warm'],
-    [`还有 ${total - got} 个没达成`, ''],
     [`剩余奖励 ❄${num(allCoins - coins)}`, ''],
   ];
   return { head, tags, body: `<nav class="gcats">${cats}</nav><div class="gmeds">${cards}</div>`, extra: sel ? achDetail(sel, P) : '', cls: 'wide' };
@@ -573,7 +566,7 @@ function statsView(P) {
   const rs = P.rankState();
   const head = {
     badge: '📊',
-    small: '生涯数据 · 每场比赛结算时累计',
+    small: '生涯数据',
     name: `${num(s.races)} <i>场比赛</i>`,
     side: `比赛总时长 <b>${num(s.playTime)}</b> 分钟`,
     bar: '',

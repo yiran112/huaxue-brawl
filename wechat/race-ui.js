@@ -350,8 +350,8 @@ export function drawPause(ui) {
   if (pause.note) ui.paragraph(pause.note, x + 27, y + 91, w - 54, { size: 13, color: PALE, lines: 2 });
   const yy = y + (pause.online ? 141 : 98);
   ui.button('继续比赛', x + 28, yy, w - 56, 51, () => g.setPaused(false), { primary: true, size: 22 });
-  if (!pause.online) ui.button('重新开始本局', x + 28, yy + 64, w - 56, 48, () => g.restartRace(), { size: 19 });
-  ui.button(pause.armed ? '再点一次，确认退出' : pause.online ? '退出比赛，返回大厅' : '返回大厅',
+  if (!pause.online) ui.button('重新开始', x + 28, yy + 64, w - 56, 48, () => g.restartRace(), { size: 19 });
+  ui.button(pause.armed ? '再点一次退出' : pause.online ? '退出比赛' : '返回大厅',
     x + 28, yy + (pause.online ? 60 : 124), w - 56, 48, () => g.quitRace(), { size: 19 });
 }
 

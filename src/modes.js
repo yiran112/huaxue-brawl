@@ -97,9 +97,9 @@ class ElimMode extends BaseMode {
 
   hud() {
     const alive = this.game.racers.filter((r) => !r.out).length;
-    if (this.next >= this.cps.length) return `<b>决赛圈</b><br>剩下 ${alive} 人，先冲线者获胜`;
+    if (this.next >= this.cps.length) return `<b>决赛圈</b><br>剩 ${alive} 人`;
     const gap = Math.max(0, Math.round(this.cps[this.next] - this.lead()));
-    return `下一个淘汰点 <b>${gap} m</b><br>还剩 ${alive} 人 · 最后一名出局`;
+    return `淘汰点 <b>${gap} m</b><br>剩 ${alive} 人`;
   }
 }
 
@@ -134,10 +134,10 @@ class TeamMode extends BaseMode {
 
   hud() {
     if (this.game.rules.teamFirst) {
-      return `<span style="color:${TEAM_COLORS[0]}">红队</span> 对 <span style="color:${TEAM_COLORS[1]}">蓝队</span><br><small>先冲过终点的人所在队伍获胜</small>`;
+      return `<span style="color:${TEAM_COLORS[0]}">红队</span> 对 <span style="color:${TEAM_COLORS[1]}">蓝队</span>`;
     }
     const p = this.points(this.game.order);
-    return `<span style="color:${TEAM_COLORS[0]}">红队 <b>${p[0]}</b></span> : <span style="color:${TEAM_COLORS[1]}"><b>${p[1]}</b> 蓝队</span><br><small>按名次 ${POINTS.join('/')} 给全队计分</small>`;
+    return `<span style="color:${TEAM_COLORS[0]}">红队 <b>${p[0]}</b></span> : <span style="color:${TEAM_COLORS[1]}"><b>${p[1]}</b> 蓝队</span>`;
   }
 }
 
@@ -169,7 +169,7 @@ class BrawlMode extends BaseMode {
     const p = this.game.player;
     const me = p ? this.score[p.idx] : 0;
     const best = Math.max(...this.score);
-    return `你的得分 <b>${me}</b>${best > me ? ` · 最高 ${best}` : ''}<br><small>击飞 +3 · 冻住 +2 · 被击飞 −1 · 冲线 +8~1</small>`;
+    return `得分 <b>${me}</b>${best > me ? ` · 最高 ${best}` : ''}<br><small>击飞 +3 · 冻住 +2 · 被击飞 −1 · 冲线 +8~1</small>`;
   }
 }
 
@@ -203,7 +203,7 @@ class TrickMode extends BaseMode {
     if (!p) return '';
     const me = this.score[p.idx];
     const best = Math.max(...this.score);
-    return `特技分 <b>${me.toLocaleString()}</b>${best > me ? ` · 最高 ${best.toLocaleString()}` : ''}<br><small>技巧链结算才进账，摔了整条作废</small>`;
+    return `特技分 <b>${me.toLocaleString()}</b>${best > me ? ` · 最高 ${best.toLocaleString()}` : ''}`;
   }
 }
 
@@ -234,8 +234,6 @@ class TTMode extends BaseMode {
         const dt = (p.finished ? p.finishTime : g.raceTime) - gt;
         html += `<br>对比幽灵 <b style="color:${dt <= 0 ? '#8dff6a' : '#ff6a7a'}">${dt <= 0 ? '−' : '+'}${Math.abs(dt).toFixed(2)}</b>`;
       }
-    } else {
-      html += '<br><small>跑完一趟就会留下你的幽灵</small>';
     }
     return html;
   }

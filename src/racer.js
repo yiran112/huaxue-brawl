@@ -540,7 +540,7 @@ export class Racer {
     this.inShort = course._us < 1.5 && course._um > 1 ? course._br : null;
     this.onIce = !!this.inShort && course._us < 0 && this.d > this.inShort.dIce;
     this.surf = course.zones.length ? course.surfaceKind(this.pos.x, this.d) : 0;
-    if (this.ride) this.ride.powder = course.practicePowder(this.pos.x, this.d);
+    if (this.ride) this.ride.powder = this.surf === 3 ? 1 : course.practicePowder(this.pos.x, this.d);
     const mods = this.mods;
     this.updateDraft(dt);
     if (this.isBot && !this.finished) this.think(dt);
@@ -577,7 +577,7 @@ export class Racer {
 
     // 转向
     if (controllable && !spinning) {
-      let turn = (this.grounded ? 2.25 * mods.turn * (this.surf === 1 ? 0.8 : 1) : 0.8) / (1 + this.speed / 75);
+      let turn = (this.grounded ? 2.25 * mods.turn * (this.surf === 1 ? 0.8 : this.surf === 3 ? 0.9 : 1) : 0.8) / (1 + this.speed / 75);
       let st = steer;
       if (this.drifting && this.grounded) {
         // 漂移中转得更急；反打方向可以把弧线放大，但不会反向
@@ -591,7 +591,7 @@ export class Racer {
     _f.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     this.slip = 0;
 
-    this.liftZ = course.liftZone(this.d);
+    this.liftZ = course.liftZone(this.d, this.pos.x);
     if (this.grounded) {
       const n = this.normal;
       const vn = vel.dot(n);
@@ -611,6 +611,7 @@ export class Racer {
         const drifting = this.drifting;
         let grip = this.frozenT > 0 ? 1.5 : drifting ? 5.5 : brake ? 4.5 : 8;
         if (this.surf === 1) grip *= 0.45;
+        else if (this.surf === 3) grip *= 0.72;
         const sp2 = vF * vF + this.slip * this.slip;
         _lat.multiplyScalar(Math.exp(-grip * dt));
         if (this.driftOutT > 0) this.driftOutT -= dt;
@@ -628,6 +629,7 @@ export class Racer {
         if (this.draftOn) cd *= 0.7;
         if (this.onIce) cd *= 0.55;
         else if (this.surf === 1) cd *= 0.6;
+        else if (this.surf === 3) cd *= 0.68;
         let acc = 0;
         if (this.boostT > 0) {
           // 氮气：强推力 + 固定阻力，极速约 55 m/s（200 km/h）
@@ -642,10 +644,11 @@ export class Racer {
         acc -= 0.5 * Math.sign(vF);
         if (tuck && vF < 11) acc += 6.5 * mods.acc;
         // 赛道外的深雪减速
-        if (off > 0 && vF > 10) acc -= Math.min(off, 14) * 1.0;
+        if (off > 0 && vF > 10) acc -= Math.min(off, 14) * (1 - course.openCalm(this.d, off));
         // 道内的深雪区
         if (this.surf === 2 && vF > 8) acc -= 7 * mods.powder;
-        if (this.ride && vF > 6) acc -= Math.min(5.5, (vF - 6) * 0.5) * this.ride.powder * mods.powder;
+        if (this.surf === 3 && vF > 6) acc += 6;
+        if (this.ride && this.surf !== 3 && vF > 6) acc -= Math.min(5.5, (vF - 6) * 0.5) * this.ride.powder * mods.powder;
         // 冻成冰坨：很快慢下来，只能慢吞吞地往下出溜
         if (this.frozenT > 0 && vF > 8) acc -= 16;
         if (brake) {
@@ -842,7 +845,7 @@ export class Racer {
       if (this.speed < 2.5 && !(this.isPlayer && inp.brake)) {
         const before = this.stuckT;
         this.stuckT += dt;
-        if (this.isPlayer && before < 2.5 && this.stuckT >= 2.5) game.tip(game.autoTuck ? '卡住了？转个方向试试，或点右上角的复位键' : '卡住了？转向后按 W 撑杖，或按 R 复位', 3);
+        if (this.isPlayer && before < 2.5 && this.stuckT >= 2.5) game.tip(game.autoTuck ? '卡住了？转个方向，或点右上角复位' : '卡住了？转向后按 W 撑杖，或按 R 复位', 3);
       } else {
         this.stuckT = 0;
       }

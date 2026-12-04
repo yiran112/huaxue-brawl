@@ -44,31 +44,29 @@ const SET_CATS = [
 ];
 const KEYS_HTML = `<div class="keys">
   <div><kbd>A</kbd><kbd>D</kbd> 或 <kbd>←</kbd><kbd>→</kbd> 左右转向</div>
-  <div><kbd>W</kbd> 或 <kbd>↑</kbd> 俯冲加速（低速时撑杖起步）</div>
-  <div><kbd>S</kbd> 或 <kbd>↓</kbd> 犁式刹车</div>
+  <div><kbd>W</kbd> 或 <kbd>↑</kbd> 俯冲加速</div>
+  <div><kbd>S</kbd> 或 <kbd>↓</kbd> 刹车</div>
   <div><kbd>空格</kbd> 起跳</div>
-  <div><kbd>Shift</kbd> 或 <kbd>L</kbd> + 方向 漂移：转得更急、几乎不掉速，松开时按蓄力喷射</div>
+  <div><kbd>Shift</kbd> 或 <kbd>L</kbd> + 方向 漂移，松开喷射加速</div>
   <div>腾空时按住 <kbd>空格</kbd> / <kbd>E</kbd> 后空翻，<kbd>Q</kbd> 前空翻</div>
-  <div>腾空时 <kbd>Shift</kbd> + <kbd>A</kbd>/<kbd>D</kbd> 转体（360 / 720 / 1080）</div>
+  <div>腾空时 <kbd>Shift</kbd> + <kbd>A</kbd>/<kbd>D</kbd> 转体</div>
   <div>腾空时按住 <kbd>S</kbd> 抓板，落地前松开</div>
   <div><kbd>J</kbd> / <kbd>F</kbd> / 鼠标左键 使用道具</div>
   <div><kbd>K</kbd> / <kbd>C</kbd> / 鼠标右键 放氮气</div>
   <div><kbd>1</kbd> ~ <kbd>4</kbd> 表情</div>
-  <div><kbd>R</kbd> 复位到赛道中央</div>
+  <div><kbd>R</kbd> 复位</div>
   <div><kbd>Esc</kbd> 暂停 &nbsp; <kbd>M</kbd> 静音</div>
 </div>`;
-const GUIDE_HTML = `<p class="note">撞上蓝紫色泡泡获得随机道具，名次越靠后越容易拿到强力道具。被炸飞后会翻滚一小段再爬起来，爬起后有短暂无敌。高速正面撞树、撞岩石也会翻车。</p>
-<p class="note"><b>翻跟头</b>：红旗大跳台、黄旗断崖、绿旗波浪坡都能飞起来。空中转满整圈再落地就加速，圈数越多越快；没转正就落地会摔。转体同理；抓板抓得越久分越高，但抓着板落地会站不稳。<br>
-  <b>技巧链</b>：空翻、转体、抓板、长滞空、漂移、加速带、抄近道、击中对手都算一招，一招接一招，每多一招倍率 +1（最高 ×10）。约 3 秒不接新招就结算「总分 × 倍率」，×3 以上结算时还有一小口加速；在空中和漂移中计时暂停。还没结算就摔了、被打中、被冻住或复位，整条作废。<br>
-  <b>近道</b>：主路绕大弯的地方，路边会有一个两侧立着石墙的窄口。里面是之字形急弯窄道：先收到 100 km/h 以下，再连着漂两个弯才进得去；不漂移要么撞墙，要么慢到白抄。过了急弯是一条更短、阻力更小的冰道。</p>
-<p class="note"><b>地形</b>：淡蓝色的<b>冰面</b>阻力小、速度快，但抓地差、容易甩尾；白色松软的<b>深雪</b>会拖慢速度（单板和充气圈受影响小，雪橇最怕）。地上闪着箭头的<b>加速带</b>冲过去直接提速。<br>
-  <b>机关</b>：雪地摩托会横穿雪道、滚石从山坡上砸下来，路边有警示牌；雪崩赛道上，领先者经过触发点后雪崩会从身后追来，被追上就会被卷飞。</p>
-<p class="note"><b>装备</b>：分 C 普通、B 优秀、A 稀有、S 传说四档，档位越高属性越强，改装也越贵。双板均衡，单板漂移和空翻强，雪橇极速高但笨重，雪圈起步快、几乎撞不翻；B、A、S 三档里还有雪地单车、冲锋艇、雪地摩托、飞碟这些造型独特的载具，各有各的长短板。前期装备随等级在「车库」里解锁购买；更高级的稀有、传说装备在「商城」里用雪花币直接买，不看等级。改装都在车库里做。</p>`;
+const GUIDE_HTML = `<p class="note"><b>道具</b>：撞蓝紫色泡泡拿道具</p>
+<p class="note"><b>翻跟头</b>：红旗跳台、黄旗断崖、绿旗波浪坡能起飞 · 转满一圈落稳加速</p>
+<p class="note"><b>技巧链</b>：空翻、转体、抓板、漂移、命中连起来叠倍率 · 摔倒或被打中作废</p>
+<p class="note"><b>近道</b>：大弯旁的石墙窄口 · 降到 100 km/h 以下连漂两弯进入</p>
+<p class="note"><b>地形</b>：冰面快但滑 · 深雪减速 · 加速带提速 · 小心雪地摩托、滚石、雪崩</p>`;
 // 大厅每一页分成左右两栏（side：'l' / 'r'），各自带标题、各自滚动
 // 面板没占满屏幕时返回的“整屏”
 const FULL_FRAME = { cx: 0.5, cy: 0.5, w: 1, h: 1 };
 
-// 装备的标签：最强和最弱的一项、深雪表现，都从属性表里算出来。返回 [[文字, 样式]]
+// 装备的标签：最强和最弱的一项，从属性表里算出来（深雪表现写在装备描述里）。返回 [[文字, 样式]]
 function gearTags(G) {
   const R = RARITY[G.rarity] || RARITY.C;
   const ks = STAT_KEYS.slice().sort((a, b) => G.stats[b] - G.stats[a]);
@@ -77,9 +75,6 @@ function gearTags(G) {
   const tags = [[`${rarityToken(G.rarity)} ${R.name}`, 'r' + G.rarity]];
   tags.push(G.stats[hi] === G.stats[lo] ? ['各项均衡', 'warm'] : [`${STAT_NAMES[hi]}突出`, 'warm']);
   if (G.stats[hi] !== G.stats[lo]) tags.push([`${STAT_NAMES[lo]}偏弱`, '']);
-  const powder = G.powder ?? 1;
-  if (powder < 1) tags.push(['深雪减速少', 'pink']);
-  else if (powder > 1) tags.push(['深雪更慢', '']);
   return tags;
 }
 
@@ -206,7 +201,7 @@ export class UI {
   lockWhy(u) {
     if (!u) return '';
     if (u.ach) return `达成成就「${ACH_MAP[u.ach] ? ACH_MAP[u.ach].name : u.ach}」解锁`;
-    if (u.lv && this.game.profile.level < u.lv) return `Lv.${u.lv} 解锁${u.cost ? `，之后可用 ❄${u.cost} 购买` : ''}`;
+    if (u.lv && this.game.profile.level < u.lv) return `Lv.${u.lv} 解锁${u.cost ? `，❄${u.cost} 购买` : ''}`;
     return '';
   }
 
@@ -331,7 +326,7 @@ export class UI {
   showHtml(tab, head, tags, body, extra = '', act = '', cls = '') {
     const cur = this.sub[tab];
     const nav = SHOW[tab].subs.map(([k, name, en]) => `<button aria-pressed="${k === cur}" data-sub="${k}"><b>${name}</b><i>${en}</i></button>`).join('');
-    return `<div class="sdrag" title="按住左右拖动，可以转动角色"></div><nav class="snav side-nav" aria-label="${PAGE_TITLE[tab]}分类">${nav}</nav>${extra}
+    return `<div class="sdrag"></div><nav class="snav side-nav" aria-label="${PAGE_TITLE[tab]}分类">${nav}</nav>${extra}
       <div class="sright ${cls}"><section class="sinfo">
         <header class="shead"><div class="sbadge">${head.badge}</div><div class="sname"><small>${head.small}</small><b>${head.name}</b></div>${head.side ? `<div class="sside">${head.side}</div>` : ''}</header>
         ${head.bar || ''}
@@ -402,7 +397,7 @@ export class UI {
     } else if (cat === 'items') {
       const wp = WEAPON_KEYS.map((k) => `<button class="wp ${r.banned.includes(k) ? 'off' : ''}" data-ban="${k}">${WEAPONS[k].icon} ${WEAPONS[k].name}</button>`).join('');
       body =
-        this.optRow('道具', 'items', [[true, '开启'], [false, '禁用道具（纯竞速）']], r.items) +
+        this.optRow('道具', 'items', [[true, '开启'], [false, '关闭']], r.items) +
         this.optRow('道具箱密度', 'itemRate', [[0, '稀少'], [1, '正常'], [2, '密集']], r.itemRate) +
         this.optRow('野生动物袭击', 'wildlife', [[true, '开启'], [false, '关闭']], r.wildlife) +
         `<div class="field"><label>武器池</label><div class="opts">${wp}</div></div>`;
@@ -410,7 +405,7 @@ export class UI {
       const m = !!g.sfx.muted;
       body =
         this.optRow('画质', 'quality', [['auto', '自动'], ['high', '高'], ['mid', '中'], ['low', '低']], r.quality || 'auto') +
-        this.optRow('实时阴影（卡顿时可关闭）', 'shadows', [[true, '开启'], [false, '关闭']], r.shadows) +
+        this.optRow('实时阴影', 'shadows', [[true, '开启'], [false, '关闭']], r.shadows) +
         `<div class="field"><label>声音</label><div class="opts"><button class="${m ? '' : 'on'}" data-act="mute" data-v="0">开启</button><button class="${m ? 'on' : ''}" data-act="mute" data-v="1">静音</button></div></div>`;
     } else if (cat === 'keys') body = KEYS_HTML;
     else body = GUIDE_HTML;
@@ -422,31 +417,28 @@ export class UI {
   matchSettingsHtml(forRoom) {
     const r = this.game.rules;
     const m = r.mode;
-    const def = r.track !== 'random' ? TRACK_MAP[r.track] : null;
     let set = '';
     if (forRoom) {
-      if (m === 'tt') set += '<p class="note" style="margin-top:0">计时赛是一个人滑，不能开房。</p>';
-      else if (m === 'team') set += '<p class="note" style="margin-top:0">团队赛固定 8 人，4 对 4。空位可以等人，房主点开始后由机器人补上。</p>';
+      if (m === 'tt') set += '<p class="note" style="margin-top:0">计时赛不能开房</p>';
+      else if (m === 'team') set += '<p class="note" style="margin-top:0">团队赛固定 4 对 4</p>';
       else {
         const seats = m === 'elim' ? [4, 6, 8] : [4, 6, 8];
         set += this.optRow('房间人数', 'seats', seats.map((n) => [n, `${n} 人`]), r.seats || 8);
-        set += '<p class="note">空出来的位置可以等人进来。房主点开始后，没人的位置由机器人补上。</p>';
+        set += '<p class="note">开始时空位由机器人补齐</p>';
       }
       if (m !== 'tt') set += this.optRow('机器人难度', 'difficulty', [[0, '简单'], [1, '普通'], [2, '困难']], r.difficulty);
       return set;
     }
-    if (m === 'team') set += '<p class="note" style="margin-top:0">团队赛固定 4 对 4：你和 3 名机器人队友组成红队，对阵蓝队。</p>';
-    else if (m !== 'tt') {
+    if (m !== 'tt' && m !== 'team') {
       const opts = (m === 'elim' ? [3, 5, 7] : [0, 1, 3, 5, 7]).map((n) => [n, n === 0 ? '独自练习' : `${n} 个`]);
-      set += this.optRow(`机器人补位（总人数 = 你 + 机器人）${m === 'elim' ? ' · 淘汰赛至少 4 人' : ''}`, 'bots', opts, m === 'elim' ? Math.max(3, r.bots) : r.bots);
+      set += this.optRow('机器人补位', 'bots', opts, m === 'elim' ? Math.max(3, r.bots) : r.bots);
     }
     if (m !== 'tt') set += this.optRow('机器人难度', 'difficulty', [[0, '简单'], [1, '普通'], [2, '困难']], r.difficulty);
     if (m === 'race' || m === 'speed') {
       set += this.optRow('锦标赛轮数', 'rounds', [[1, '单局'], [3, '3 轮'], [5, '5 轮']], r.rounds);
-      set += `<p class="note">锦标赛按每轮名次累计积分（${POINTS.join(' / ')}）${def ? '，每轮都在这条赛道上比' : '，每轮赛道随机生成'}。</p>`;
+      set += `<p class="note">每轮名次积分 ${POINTS.join(' / ')}</p>`;
     }
-    if (m === 'tt') set += '<p class="note" style="margin-top:0">计时赛没有对手和道具。跑完会留下你的幽灵，下次和它一起滑；固定赛道的幽灵和最好成绩会一直保存，随机赛道的幽灵只保留到关闭页面。</p>';
-    else set += `<p class="note">${MODES[m].icon} ${MODES[m].name}：${MODES[m].desc}。</p>`;
+    set += `<p class="note">当前玩法 · ${MODES[m].icon} ${MODES[m].name}</p>`;
     return set;
   }
 
@@ -485,7 +477,7 @@ export class UI {
     const scene = solo && def ? THEMES[def.theme].name : solo && r.theme !== 'random' ? THEMES[r.theme].name : '随机场景';
     const chips = (solo ? ['单人', scene] : ['8 人', scene]).map((t) => `<i>${t}</i>`).join('');
     return `<div class="hc hplay" style="--c1:${st.c[0]};--c2:${st.c[1]}">
-          <button class="hpick" data-act="msel" title="换一个玩法"><svg class="hpline" aria-hidden="true"><path></path></svg><span class="in">
+          <button class="hpick" data-act="msel" title="换玩法"><svg class="hpline" aria-hidden="true"><path></path></svg><span class="in">
             <span class="hart">${SM.icon}</span>
             <span class="hpinfo"><span class="hmap"><b>${esc(map)}</b>${chips}</span><strong>${SM.name}</strong></span>
             <span class="hswap">⇄</span>
@@ -530,7 +522,7 @@ export class UI {
     const cat = this.roomCat;
     let nav = [
       ['all', '🗺️', '全部赛道', `${TRACKS.length} 条固定 + 随机`],
-      ['random', '🎲', '随机生成', '每局都不一样'],
+      ['random', '🎲', '随机生成', `${THEME_KEYS.length} 种场景`],
     ]
       .map(([id, ic, name, sub]) => `<button aria-pressed="${cat === id}" data-act="rcat" data-id="${id}"><span class="ic">${ic}</span><b>${name}</b><small>${sub}</small></button>`)
       .join('');
@@ -551,10 +543,9 @@ export class UI {
       <div class="rgrid colBody">${cards}</div>
       <div class="ract">
         ${this.fromRoom
-          ? `<span class="rtip">选中的卡片再点一次，就带着它回到房间</span>
+          ? `<span class="rtip">再点一次卡片，回到房间</span>
              <button class="rbtn main" data-act="quick"><b>用这条开始</b><small>${M.icon} ${M.name}</small></button>`
-          : `<span class="rtip">选中的卡片再点一次，按当前玩法直接出发</span>
-             <button class="rbtn" data-act="hall"><b>开房间</b><small>房间列表</small></button>
+          : `<button class="rbtn" data-act="hall"><b>开房间</b><small>房间列表</small></button>
              <button class="rbtn main" data-act="quick"><b>开始这场</b><small>${M.icon} ${M.name}</small></button>`}
       </div>
     </section>`;
@@ -566,7 +557,7 @@ export class UI {
     const P = this.game.profile;
     if (!def) {
       const chips = (k, list, v) => list.map(([x, n]) => `<button class="${x === v ? 'on' : ''}" data-k="${k}" data-v="${x}">${n}</button>`).join('');
-      return `<div class="rsel"><span class="ttag rnd">随机</span><b>随机生成</b><small>每局重新生成地形和近道</small></div>
+      return `<div class="rsel"><span class="ttag rnd">随机</span><b>随机生成</b></div>
         <div class="rchips"><label>场景</label>${chips('theme', [...THEME_KEYS.map((k) => [k, `${THEME_ICON[k]} ${THEMES[k].name}`]), ['random', '🎲 随机']], r.theme)}</div>
         <div class="rchips"><label>长度</label>${chips('length', Object.keys(LENGTHS).map((k) => [k, LENGTHS[k].name]), r.length)}</div>`;
     }
@@ -591,7 +582,7 @@ export class UI {
     const why = open ? '' : `达到 Lv.${CUP_LV[k]} 解锁`;
     const feats = trackFeats(t).map((x) => `<i title="${FEAT[x][1]}">${FEAT[x][0]}</i>`).join('');
     const hit = open ? `data-act="tpick" data-id="${t.id}"` : `data-act="locked" data-why="${esc(why)}"`;
-    return `<button class="tcard ${on ? 'on' : ''} ${open ? '' : 'lock'}" ${hit} title="${esc(open ? t.desc : why)}">
+    return `<button class="tcard ${on ? 'on' : ''} ${open ? '' : 'lock'}" ${hit}>
       <span class="tart ${t.theme}">${trackArt(t.theme, t.seed)}</span>
       <span class="ttag c${k + 1}">${CUPS[k].name}</span><span class="tstar">${'★'.repeat(k + 1)}</span>
       <span class="tfeat">${feats}</span>
@@ -612,7 +603,7 @@ export class UI {
       <span class="temb"><b>🎲</b><span>${mix ? '全部随机' : '随机生成'}<small>RANDOM</small></span></span>
       <span class="ttag rnd">随机</span>
       ${on ? '<span class="tsel">已选择</span>' : ''}
-      <span class="tfoot"><span class="tmed">${mix ? '🎲' : THEME_ICON[th]}</span><span class="tnm"><b>${mix ? '随机场景' : THEMES[th].name}</b><small>每局都是新赛道</small></span><em>${(LENGTHS[r.length].length / 1000).toFixed(1)}<small>km</small></em></span>
+      <span class="tfoot"><span class="tmed">${mix ? '🎲' : THEME_ICON[th]}</span><span class="tnm"><b>${mix ? '随机场景' : THEMES[th].name}</b></span><em>${(LENGTHS[r.length].length / 1000).toFixed(1)}<small>km</small></em></span>
     </button>`;
   }
 
@@ -625,13 +616,13 @@ export class UI {
     const list = (this.hallRooms || []).filter((r) => mode === 'all' || r.mode === mode);
     const cards = list.length
       ? list.map((r) => this.hallCard(r)).join('')
-      : '<div class="hallEmpty">还没有人开房<br><small>创建一个，别人就能从这里进来</small></div>';
+      : '<div class="hallEmpty">还没有人开房</div>';
     return `<section class="room hall">
       <div class="hallBar"><div class="opts">${filters}</div></div>
       <div class="hallGrid">${cards}</div>
       <div class="ract">
-        <button class="rbtn" data-act="qroom"><b>快速进房</b><small>${mode === 'all' ? '随便进一间' : MODES[mode].name}</small></button>
-        <button class="rbtn main" data-act="pick" data-id="room"><b>创建房间</b><small>自己定玩法和赛道</small></button>
+        <button class="rbtn" data-act="qroom"><b>快速进房</b></button>
+        <button class="rbtn main" data-act="pick" data-id="room"><b>创建房间</b></button>
       </div>
     </section>`;
   }
@@ -732,7 +723,7 @@ export class UI {
       return `<div class="stat"><span>${STAT_NAMES[k]}</span><div class="bar"><i style="width:${b}%"></i>${e > 0 ? `<em style="left:${b}%;width:${e}%"></em>` : ''}</div><b>${s[k].toFixed(1)}</b></div>`;
     }).join('');
     const body = `<div class="ssec">装备特性</div><div class="strait r${G.rarity || 'C'}"><span class="ic">${G.icon}</span><p>${G.desc}</p></div>` +
-      `<div class="ssec">属性<small>会真实影响手感；绿色是改装加成</small></div><div class="gcard">${bars}</div>`;
+      `<div class="ssec">属性<small>绿色为改装加成</small></div><div class="gcard">${bars}</div>`;
     let act = '<button class="sbtn" data-sub="up"><b>改装</b><i>TUNING</i></button>';
     let state;
     if (owned) {

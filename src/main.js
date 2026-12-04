@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { THEMES, THEME_KEYS, LENGTHS, LOOK_PRESETS, DEFAULT_HAT, BOT_NAMES, DEFAULT_RULES, POINTS, SKINS, MODES } from './config.js';
 import { GEAR, LOOK_EXTRA_DEFAULTS, COSMETIC_SLOTS, uniformUp, pickBotGear } from './gear.js';
 import { CEDAR_PRACTICE, PRACTICE_SECONDS, TRACK_MAP } from './tracks.js';
-import { RANK_LV, RANK_MAP, scoreLeave, ESCAPE_EXTRA } from './rank.js';
+import { RANK_LV, RANK_MAP, scoreLeave } from './rank.js';
 import { Profile, cleanNick, randomNick } from './profile.js';
 import { makeMode, TEAM_NAMES } from './modes.js';
 import { Hazards, NO_HAZARDS } from './hazards.js';
@@ -23,6 +23,7 @@ import { Replay } from './replay.js';
 import { Net } from './net.js';
 import { Departure } from './departure.js';
 import { applyToneMapping, BlobShadows, SNOW_UNIFORMS, setLobbyRim } from './look.js';
+import { installArtStyle } from './style-pop.js'; // 美术风格实验（默认关，?style=pop 打开）
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, damp, smooth, wrapAngle, fmtTime } from './util.js';
 
@@ -186,6 +187,7 @@ export class Game {
     this.touch = new Touch(this);
     this.emotes = new Emotes(this);
     this.replay = new Replay(this);
+    installArtStyle(this); // 美术风格实验：关着时只挂一个 setArtStyle，见 style-pop.js
     if (!mini || mini.online) this.beatPresence();
     this.seed = (Math.random() * 1e9) | 0;
     this.themeKey = this.resolveTheme();
@@ -922,7 +924,7 @@ export class Game {
     r.skier.group.visible = false;
     r.trail.reset();
     const tag = r.isPlayer ? `<b>${esc(r.name)}</b>` : `<span>${esc(r.name)}</span>`;
-    this.ui.feed(`💀 ${tag} 落在最后，被淘汰出局`);
+    this.ui.feed(`💀 ${tag} 出局`);
     if (r.isPlayer) {
       this.updateOrder();
       this.camRacer = this.order.find((o) => !o.out) || null;
@@ -930,8 +932,6 @@ export class Game {
       this.finishedT = 0;
       this.ui.banner('你被淘汰了！', 'bad', 3);
       this.sfx.musicStop(1.5);
-    } else if (this.player && !this.player.out && !this.player.finished) {
-      this.ui.banner(`💀 ${r.name} 出局`, 'gold', 1.3);
     }
   }
 
@@ -1050,7 +1050,9 @@ export class Game {
     warm.scale.setScalar(1e-3);
     this.scene.add(warm);
     try {
-      for (const on of shadows ? [true, false] : [false]) {
+      // 带阴影的放在最后编：three 画阴影那一遍用的是上一次整理好的灯光状态（里面记着有几盏灯投影），
+      // 最后一次编译留下的要和比赛里一样是“开着阴影”，第一帧的阴影着色器才对得上，不用再编一遍
+      for (const on of shadows ? [false, true] : [false]) {
         sun.castShadow = on;
         renderer.compile(this.scene, this.camera);
         if (on) this.warmShadowDepth();
@@ -1278,7 +1280,7 @@ export class Game {
 
   createListedRoom() {
     if (this.soloRules.mode === 'tt') {
-      this.ui.toast('计时赛是一个人滑，换个玩法再开房', true);
+      this.ui.toast('计时赛不能开房', true);
       return;
     }
     this.enterListed({ t: 'create', rules: this.listedRules() });
@@ -1356,7 +1358,7 @@ export class Game {
   }
 
   readyAtGrid() {
-    this.ui.tip('等待其他玩家加载赛道…', 20);
+    this.ui.tip('等待其他玩家…', 20);
     this.net.sendJson({ t: 'ready' });
   }
 
@@ -1404,7 +1406,7 @@ export class Game {
       if (this.session.kind === 'rank' && this.mode.key === 'team' && this.player && gone.team === this.player.team) this.mateLeft = true;
       gone.isBot = true;
       gone.netId = 0;
-      this.ui.feed(`<span>${esc(gone.name)}</span> 离开了比赛，由机器人接管`);
+      this.ui.feed(`<span>${esc(gone.name)}</span> 离开，机器人接管`);
     }
     const host = this.net.isHost;
     for (const r of this.racers) {
@@ -1427,13 +1429,13 @@ export class Game {
       this.matchPlayers = null;
       this.ui.setQueue(false);
       this.buildLobby();
-      this.ui.toast(was === 'connecting' ? '连接不上匹配服务器，请确认服务器已启动' : '匹配断开了', true);
+      this.ui.toast(was === 'connecting' ? '连不上匹配服务器' : '匹配断开了', true);
       return;
     }
     if (this.state === 'menu') {
       this.matchPlayers = null;
       this.buildLobby();
-      this.ui.setMatch({ status: was === 'connecting' ? '连接不上匹配服务器，请确认服务器已启动' : '与服务器的连接断开了', error: true });
+      this.ui.setMatch({ status: was === 'connecting' ? '连不上匹配服务器' : '与服务器断开了', error: true });
       return;
     }
     // 比赛中断线：其他选手先交给本机的机器人接着跑，同时在后台重连。
@@ -1473,21 +1475,21 @@ export class Game {
     this.toMenu();
     if (s) {
       this.ui.refreshProfile();
-      this.ui.toast(dropped ? `排位按输 ${s.delta || '不扣分'}` : `中途退出排位，按逃跑扣 ${-s.delta} 分`, true);
+      this.ui.toast(dropped ? `排位按输 ${s.delta || '不扣分'}` : `排位逃跑，扣 ${-s.delta} 分`, true);
     }
   }
 
   // 联机比赛里打开菜单时的说明：现在退出会怎样
   quitNote() {
-    if (this.netDropped && !this.rewarded) return `网络断开，正在重连。现在退出本局不计成绩${this.session.kind === 'rank' ? '，排位按输' : ''}。`;
-    const head = '联机比赛不会暂停，其他人还在跑。';
+    if (this.netDropped && !this.rewarded) return `正在重连，退出不计成绩${this.session.kind === 'rank' ? '，排位按输' : ''}`;
+    const head = '联机比赛不会暂停';
     if (!this.net.active || this.rewarded || this.state === 'finished') return head;
     const p = this.profile.data.rank && this.profile.data.rank.pending;
     if (this.session.kind === 'rank' && p) {
       const s = scoreLeave(this.profile.rankState(), p.mode, true);
-      return `${head}现在退出算逃跑：排位按输，再额外扣 ${ESCAPE_EXTRA} 分，共扣 ${s ? -s.delta : 0} 分。你的角色由机器人跑完。`;
+      return `${head}，退出算逃跑，扣 ${s ? -s.delta : 0} 分`;
     }
-    return `${head}现在退出：你的角色由机器人跑完，这一局没有奖励。`;
+    return `${head}，退出没有奖励`;
   }
 
   // 上次排位没打完就关掉了网页、也没能连回去：按逃跑补扣。正在打 / 正在连回去的那一场不算
@@ -1497,7 +1499,7 @@ export class Game {
     const s = this.profile.rankLeave(true);
     if (!s) return;
     this.ui.refreshProfile();
-    this.ui.toast(`上一场排位中途离开，按逃跑扣 ${-s.delta} 分`, true);
+    this.ui.toast(`上局排位逃跑，扣 ${-s.delta} 分`, true);
   }
 
   // ---------- 掉线重连 ----------
@@ -1587,13 +1589,13 @@ export class Game {
       this.net.leave();
       this.dropSeat();
       if (j.live) {
-        if (!this.rewarded) this.ui.banner('比赛已经结束，本局不计成绩', 'bad', 3);
+        if (!this.rewarded) this.ui.banner('比赛已结束，本局不计成绩', 'bad', 3);
         return;
       }
       this.netMode = false;
       const s = this.profile.rankLeave(false);
       if (s) this.ui.refreshProfile();
-      this.ui.toast(`上一场比赛已经结束，本局不计成绩${s ? ` · 排位按输 ${s.delta || '不扣分'}` : ''}`, true);
+      this.ui.toast(`上一场比赛已结束，不计成绩${s ? ` · 排位按输 ${s.delta || '不扣分'}` : ''}`, true);
       return;
     }
     const at = (this.loadSeat() || {}).at || Date.now();
@@ -1632,7 +1634,7 @@ export class Game {
     this.beginRace(true, roster, m.you | 0);
     if (m.state === 'loading') {
       this.waitGo = true;
-      this.ui.tip('等待其他玩家加载赛道…', 20);
+      this.ui.tip('等待其他玩家…', 20);
       this.net.sendJson({ t: 'ready' });
       return;
     }
@@ -1783,7 +1785,6 @@ export class Game {
   showNetResults() {
     const p = this.player;
     const rows = this.order.map((r, i) => ({ rank: i + 1, name: r.name, me: r.isPlayer, idx: r.idx, look: r.look, team: r.team, time: r.finished ? fmtTime(r.finishTime) : '比赛中…' }));
-    const racing = this.racers.some((r) => !r.finished);
     // 奖励只结算一次（名单还会刷新好几回）
     if (!this.rewarded) {
       this.rewarded = true;
@@ -1802,7 +1803,7 @@ export class Game {
     }
     this.ui.showResults({
       title,
-      sub: `${rankSpec ? rankSpec.name + ' · ' : '联机 · '}${this.theme.name} · 用时 ${fmtTime(p.finishTime)} · 你击中对手 ${this.playerHits} 次，被击飞 ${p.hits} 次${racing ? ' · 还有人没冲线' : ''}`,
+      sub: `${rankSpec ? rankSpec.name + ' · ' : '联机 · '}${this.theme.name} · 用时 ${fmtTime(p.finishTime)} · 击中 ${this.playerHits} 次 · 被击飞 ${p.hits} 次`,
       rows,
       nextLabel: rankSpec ? '继续排位 ▶' : this.customRoom && this.roomId ? '再来一局 ▶' : '继续匹配 ▶',
       reward: this.netReward,
@@ -1866,7 +1867,7 @@ export class Game {
     const where = this.trackDef ? this.trackDef.name : this.theme.name;
     const how = p.finished ? `用时 ${fmtTime(p.finishTime)}` : p.out ? '被淘汰' : '未完赛';
     let title = `第 ${myRank} 名${myRank === 1 ? ' 🏆' : ''}`;
-    let sub = `${mode.def.name} · ${where} · ${how} · 击中对手 ${this.rep.hits} 次，被击飞 ${this.rep.knocked} 次`;
+    let sub = `${mode.def.name} · ${where} · ${how} · 击中 ${this.rep.hits} 次 · 被击飞 ${this.rep.knocked} 次`;
     let teamWin = false;
     if (mode.key === 'team') {
       const pts = mode.points(this.order);
@@ -1875,7 +1876,7 @@ export class Game {
       title = `${TEAM_NAMES[w]}获胜！${teamWin ? ' 🏆' : ''}`;
       sub = `红队 ${pts[0]} : ${pts[1]} 蓝队 · 你第 ${myRank} 个冲线 · ${where}`;
     } else if (mode.scored) {
-      sub = `${mode.def.name} · ${where} · 你的得分 ${mode.score[p.idx]} · ${how}`;
+      sub = `${mode.def.name} · ${where} · 得分 ${mode.score[p.idx]} · ${how}`;
     }
     if (multi) sub = `锦标赛 第 ${this.round} / ${this.rules.rounds} 轮 · ` + sub;
     const extra = [];
@@ -1911,11 +1912,11 @@ export class Game {
       const M = ['', '🥉 铜牌', '🥈 银牌', '🥇 金牌'];
       title = this.ttMedal ? `${M[this.ttMedal]}！` : '完成计时赛';
       if (this.ttPB && prev) title += ' 刷新纪录';
-      sub = `${where} · 用时 ${fmtTime(t)}${prev ? ` · 之前最好 ${fmtTime(prev)}` : ''}`;
+      sub = `${where} · 用时 ${fmtTime(t)}`;
       const [au, ag, cu] = mode.medals;
       rows = [
         { rank: '你', name: '本次成绩', me: true, time: fmtTime(t) },
-        ...(prev ? [{ rank: '👻', name: '幽灵（之前最好）', time: fmtTime(prev) }] : []),
+        ...(prev ? [{ rank: '👻', name: '之前最好', time: fmtTime(prev) }] : []),
         { rank: '🥇', name: '金牌线', time: fmtTime(au) },
         { rank: '🥈', name: '银牌线', time: fmtTime(ag) },
         { rank: '🥉', name: '铜牌线', time: fmtTime(cu) },
@@ -2026,13 +2027,10 @@ export class Game {
       this.ui.feed(`${tag(victim)} ${why}翻车了`);
     }
     if (victim.isPlayer) {
-      if (source && source !== victim) this.ui.banner(`被 ${source.name} 的${cause}${frozen ? '冻住' : '击中'}！`, 'bad');
-      else if (source === victim) this.ui.banner(`被自己的${cause}炸到了！`, 'bad');
-      else this.ui.banner(`${cause}！`, 'bad', 1.1);
+      if (!source) this.ui.banner(`${cause}！`, 'bad', 1.1);
       this.fx.addShake(0.8);
     } else if (source && source.isPlayer) {
       this.playerHits++;
-      this.ui.banner(`${cause}命中 ${victim.name}！`, 'good', 1.2);
       this.sfx.tone('triangle', 880, 1320, 0.15, 0.25);
       this.showImpact(victim, cause, frozen);
     }
@@ -2247,7 +2245,6 @@ export class Game {
       this.rep.grabs++;
       this.rep.maxGrab = Math.max(this.rep.maxGrab, grab);
     }
-    this.ui.banner(`${parts.join(' + ')}！`, 'good', 1.3);
     this.sfx.tone('triangle', 660, 1320, 0.2, 0.3);
     this.sfx.whoosh(0.7);
   }
@@ -2255,7 +2252,7 @@ export class Game {
   // 抓着板落地
   onSloppy(r) {
     if (!r.isPlayer) return;
-    this.tip('抓着板落地没站稳！落地前要松开 S', 1.8);
+    this.tip(this.autoTuck ? '落地前松开刹车' : '落地前松开 S', 1.8);
     this.sfx.tone('square', 220, 140, 0.15, 0.2);
   }
 
@@ -2295,7 +2292,6 @@ export class Game {
     if (!r.isPlayer) return;
     this.rep.driftBoosts++;
     if (big) this.rep.bigDrifts++;
-    this.tip(big ? '漂移大喷射！' : '漂移喷射！', 1);
     this.sfx.whoosh(big ? 0.9 : 0.6);
   }
 
@@ -2351,7 +2347,6 @@ export class Game {
       if (r.owned) r.chain.add('抄近道', 400);
       if (!r.isPlayer) continue;
       this.rep.shortcuts++;
-      this.ui.banner('抄近道成功！', 'good', 1.6);
       this.sfx.tone('triangle', 520, 1560, 0.3, 0.3);
     }
   }
@@ -2775,7 +2770,7 @@ export class Game {
         this.ui.showHud(false);
         this.ui.showResults({
           title: '试滑结束',
-          sub: `雪松村 · ${GEAR[this.session.gear].form === 'ski' ? '双板' : '单板'} · ${PRACTICE_SECONDS} 秒`,
+          sub: `雪松村 · ${GEAR[this.session.gear].form === 'ski' ? '双板' : '单板'}`,
           rows: [],
           nextLabel: '再滑一次',
           swapLabel: this.session.gear === 'ski' ? '换单板再滑' : '换双板再滑',

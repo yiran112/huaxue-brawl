@@ -55,7 +55,7 @@ class Avalanche {
       this.front = this.d0;
       this.mesh.visible = true;
       const p = game.player;
-      if (p && !p.finished && p.d > this.d0 - 150 && p.d < this.d1) game.ui.banner('⚠ 雪崩来了！快往下冲！', 'bad', 2);
+      if (p && !p.finished && p.d > this.d0 - 150 && p.d < this.d1) game.ui.banner('⚠ 雪崩来了！', 'bad', 2);
       game.sfxAt('boom', _v.set(c.cx(this.d0), c.height(c.cx(this.d0), -this.d0) + 20, -this.d0), 1);
     }
     if (this.fade <= 0) return;
@@ -196,7 +196,7 @@ class Snowmobile {
     const p = game.player;
     if (!this.warned && p && p.d > this.d - 90 && p.d < this.d - 40) {
       this.warned = true;
-      game.tip('⚠ 前方有雪地摩托横穿！', 1.6);
+      game.tip('⚠ 雪地摩托横穿！', 1.6);
     }
     if (!moving) return;
     for (const r of game.racers) {

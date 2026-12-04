@@ -133,7 +133,6 @@ export function drawWardrobe(ui) {
     });
   });
 
-  ui.text('↔ 拖动旋转', stage.x + stage.w - 4, foot - 15, { size: 13, color: PALE, right: true, outline: true });
   const detailW = Math.min(185, w * .25);
   ui.panel(l, foot, detailW, 51, '#0a182bdc', 6, null);
   ui.panel(l, foot + 3, 3, 45, '#80ddfb', 1, null);

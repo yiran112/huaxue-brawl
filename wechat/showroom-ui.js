@@ -120,8 +120,10 @@ function gearAttrs(ui, box, gear, id, p) {
   ui.panel(x, y + 31, w, 65, '#ffffff12', 6, null);
   card(ui, { x: x + 10, y: y + 40, w: 46, h: 46 }, ['#a5b4cc', '#687998'], { stroke: null, radius: 8, shadow: 0 });
   ui.text(gear.icon, x + 33, y + 62, { size: 26, center: true });
-  ui.paragraph(gear.desc, x + 65, y + 51, w - 72, { size: 13, color: '#fff', lines: 2 });
-  section(ui, '属性', x, y + 120, '会真实影响手感');
+  ui.ctx.font = ui.font(13);
+  const oneLine = ui.ctx.measureText(gear.desc).width <= w - 72;
+  ui.paragraph(gear.desc, x + 65, y + (oneLine ? 62 : 51), w - 72, { size: 13, color: '#fff', lines: 2 });
+  section(ui, '属性', x, y + 120);
   const stats = gearStats(id, p.up(id));
   STAT_KEYS.forEach((k, i) => {
     const yy = y + 148 + i * 24;
@@ -210,7 +212,7 @@ function growth(ui, panel, sub, _, g) {
   const p = g.profile;
   const info = p.levelInfo();
   const body = infoPanel(ui, sub === 'home' ? { ...panel, h: panel.h - 42 } : panel, {
-    badge: `Lv.${info.lv}`, small: p.data.title ? `称号「${p.data.title}」` : '还没佩戴称号', title: g.playerName, side: `❄ ${p.coins}`,
+    badge: `Lv.${info.lv}`, small: p.data.title ? `称号「${p.data.title}」` : '未佩戴称号', title: g.playerName, side: `❄ ${p.coins}`,
   });
   const s = p.data.stats;
   if (sub === 'home') {
@@ -219,17 +221,15 @@ function growth(ui, panel, sub, _, g) {
     ui.text(`经验 ${info.cur} / ${info.need}`, body.x + body.w, body.y + 9, { size: 12, bold: true, color: PALE, right: true });
     tag(ui, `成就 ${Object.keys(p.data.ach).length} / ${ACHIEVEMENTS.length}`, body.x, body.y + 26, '#d17a20');
     tag(ui, `今日任务 ${tasks.filter((t) => t.done).length} / ${tasks.length}`, body.x + 90, body.y + 26);
-    section(ui, '称号', body.x, body.y + 73, '达成部分成就后解锁');
-    const titles = p.titles();
+    section(ui, '称号', body.x, body.y + 73, '达成成就解锁');
     let tx = body.x;
-    for (const title of ['', ...titles].slice(0, 3)) {
+    for (const title of ['', ...p.titles()].slice(0, 3)) {
       const w = Math.max(37, title.length * 13 + 15);
       chip(ui, title || '无', { x: tx, y: body.y + 91, w, h: 31 }, () => { p.setTitle(title); ui.invalidate(); },
         { fill: p.data.title === title ? '#4f7bff' : '#ffffff16', size: 13 });
       tx += w + 5;
     }
-    if (!titles.length) ui.text('还没有称号', tx, body.y + 108, { size: 12, color: PALE });
-    section(ui, '生涯速览', body.x, body.y + 149, '完整数据在「生涯」里');
+    section(ui, '生涯速览', body.x, body.y + 149);
     const items = [['🏁', s.races, '比赛'], ['🏅', s.wins, '冠军'], ['🥈', s.podiums, '前三名'],
       ['💥', s.hits, '击飞'], ['🚀', Math.round(s.maxSpeed || 0), '最高时速'], ['🎖️', p.rankView().name, '段位']];
     const cell = (body.w - 12) / 3;
@@ -316,7 +316,7 @@ function shop(ui, panel, _, __, g) {
     ui.text('🎁', list.x + 40, sy + 77, { center: true, size: 44 });
     const bx = list.x + 74;
     ui.text('外观抽奖', bx, sy + 48, { size: 22, bold: true, italic: true, outline: true });
-    ui.text(`随机开出一件外观，重复返还 ❄${BOX_REFUND}`, bx, sy + 68, { size: 12, bold: true, max: list.w - 86 });
+    ui.text(`重复返还 ❄${BOX_REFUND}`, bx, sy + 68, { size: 12, bold: true, max: list.w - 86 });
     const odds = Object.keys(BOX_WEIGHT).reverse().map((tier) => `${rarityToken(tier)} ${RARITY[tier].name} ${BOX_WEIGHT[tier]}%`).join('   ');
     ui.text(odds, bx, sy + 84, { size: 11, bold: true, max: list.w - 86 });
     ui.text(`❄ ${BOX_COST}`, list.x + list.w - 143, sy + 110, { size: 14, bold: true, right: true });

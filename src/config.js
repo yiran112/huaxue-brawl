@@ -105,13 +105,13 @@ export const BOT_NAMES = ['雪豹老张', '火箭阿强', '羊倌小李', '冰�
 
 // 玩法模式（具体规则见 modes.js）
 export const MODES = {
-  race: { name: '道具赛', icon: '🚀', desc: '经典玩法：边滑边打，先冲到山脚的人获胜' },
-  speed: { name: '竞速赛', icon: '🏁', desc: '没有道具，纯拼走线、漂移和空翻' },
-  elim: { name: '淘汰赛', icon: '💀', desc: '领先者每过一个检查点，最后一名就被淘汰出局' },
-  team: { name: '团队赛', icon: '🤝', desc: '红蓝 4 对 4，按名次给全队计分，队友的道具不会误伤' },
-  brawl: { name: '大乱斗', icon: '🥊', desc: '道具箱翻倍，击飞一人得 3 分、被击飞扣 1 分，冲线另有加分' },
-  trick: { name: '特技赛', icon: '🤸', desc: '空翻、转体、抓板、漂移连成技巧链，结算「总分 × 倍率」，最后比总分' },
-  tt: { name: '计时赛', icon: '👻', desc: '独自滑，和自己的最好成绩（幽灵）赛跑，冲击奖牌' },
+  race: { name: '道具赛', icon: '🚀', desc: '边滑边打，先到先赢' },
+  speed: { name: '竞速赛', icon: '🏁', desc: '没有道具，纯拼技术' },
+  elim: { name: '淘汰赛', icon: '💀', desc: '每个淘汰点末位出局' },
+  team: { name: '团队赛', icon: '🤝', desc: '4 对 4，全队计分' },
+  brawl: { name: '大乱斗', icon: '🥊', desc: '双倍道具，击飞得分' },
+  trick: { name: '特技赛', icon: '🤸', desc: '做技巧攒分，比总分' },
+  tt: { name: '计时赛', icon: '👻', desc: '独自挑战最好成绩' },
 };
 export const MODE_KEYS = Object.keys(MODES);
 

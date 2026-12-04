@@ -75,11 +75,11 @@ export const boardMethods = {
     if (this.boardRules) {
       return `<header class="boardHead"><b>第 ${now.id} 赛季</b><small class="scd">${seasonLeftText(now.left)}</small></header>
         <div class="boardRules">
-          <p><b>积分榜</b>每周一 0 点（北京时间）结算。只计「比赛」页的快速赛和联机赛：至少 4 人，难度为普通或困难，完赛才计分（淘汰赛出局也算）。名次分 ${POINTS.join(' / ')}，困难再 ×1.5 向下取整。简单、独自练习、排位赛、计时赛不计。</p>
-          <p><b>击飞榜</b>记的是上面这些比赛里，你击飞对手的次数。</p>
-          <p><b>计时榜</b>只计固定赛道的计时赛，比的是用时 ÷ 金牌时间，越小越靠前。随机赛道每局长度不一样，不进榜。</p>
-          <p><b>段位榜</b>按排位分排，只列本段位赛季打过排位的人。段位赛季 4 周一换（第 ${rankSeasonNow().id} 季，${seasonLeftText(rankSeasonNow().left)}），换季时排位分保留七成。</p>
-          <p><b>奖励</b>按积分榜名次，换季并连上服务器时发放：第 1 名 ❄${seasonReward(1)}，第 2–3 名 ❄${seasonReward(2)}，第 4–10 名 ❄${seasonReward(4)}，第 11–50 名 ❄${seasonReward(11)}。击飞榜和计时榜只排名。</p>
+          <p><b>积分榜</b>每周一 0 点结算。快速赛和联机赛 4 人以上、普通或困难难度、完赛才计分；排位赛、计时赛不计。名次分 ${POINTS.join(' / ')}，困难 ×1.5。</p>
+          <p><b>击飞榜</b>计分比赛里击飞对手的次数。</p>
+          <p><b>计时榜</b>只计固定赛道的计时赛，按用时 ÷ 金牌时间排名。</p>
+          <p><b>段位榜</b>按排位分排名，本段位赛季打过排位才上榜。</p>
+          <p><b>奖励</b>换季时按积分榜名次发放：第 1 名 ❄${seasonReward(1)} · 2–3 名 ❄${seasonReward(2)} · 4–10 名 ❄${seasonReward(4)} · 11–50 名 ❄${seasonReward(11)}。</p>
         </div>
         <div class="boardFoot"><button type="button" class="boardMore" data-act="boardRules">返回榜单</button></div>`;
     }
@@ -91,7 +91,7 @@ export const boardMethods = {
     const unit = this.board === 'hits' ? '次' : this.board === 'tt' ? '' : '分';
     let list;
     if (!shown.length) {
-      list = `<p class="boardEmpty">${this.board === 'tt' ? '本赛季还没有人在固定赛道上跑过计时赛。' : this.board === 'rank' ? '本段位赛季还没有人打过排位。打一场排位赛，就会出现在这里。' : '打完一场计入规则的比赛，就会出现在这里。'}</p>`;
+      list = '<p class="boardEmpty">本赛季暂无成绩</p>';
     } else {
       list = shown
         .map((r) => {

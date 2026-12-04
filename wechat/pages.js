@@ -19,12 +19,10 @@ const TASK_ICONS = {
   modes2: '🎮', pad6: '⚡', cup1: '🏅', chain4: '✨', skill20k: '🤸', spin5: '🌀', grab5: '🏂',
 };
 const TASK_TIPS = {
-  race3: '什么模式都行，打完一场算一次', hit5: '用道具把对手打飞', flip10: '腾空后按住跳跃，落地前转正',
-  drift8: '漂移蓄力后松手，触发加速', short2: '降速后连漂两弯，穿过石墙近道',
-  podium2: '完成比赛并进入前三名', win1: '抢先冲线或赢下本局', modes2: '在模式选择里换不同玩法',
-  pad6: '滑过赛道上闪着箭头的加速带', cup1: '在首页打开排位赛，打完一场',
-  chain4: '连续做动作，并成功结算技巧链', skill20k: '空翻、转体、漂移都能积累分数',
-  spin5: '空中按住漂移，再配合方向键', grab5: '空中按住刹车，落地前松开',
+  podium2: '至少 3 人参赛', win1: '至少 4 人参赛',
+  flip10: '空中按住跳跃，落地前转正', drift8: '漂移蓄力后松手', short2: '从石墙进入，降速连漂两弯',
+  pad6: '认准地上闪烁的箭头', cup1: '首页 › 排位赛', chain4: '连做 4 招，别摔',
+  skill20k: '空翻、转体、抓板、漂移都算分', spin5: '空中按住漂移 + 方向', grab5: '空中按住刹车，落地前松开',
 };
 
 export function drawMenu(ui) {
@@ -91,35 +89,33 @@ function drawSettings(ui) {
   const mode = r.mode;
   let groups = [], notes = [], weapons = false;
   if (category === 'match') {
-    if (!['tt', 'team'].includes(mode)) groups.push(['bots', '机器人补位（总人数 = 你 + 机器人）',
+    if (!['tt', 'team'].includes(mode)) groups.push(['bots', '机器人补位',
       (mode === 'elim' ? [3, 5, 7] : [0, 1, 3, 5, 7]).map((n) => [n, n ? `${n} 个` : '独自练习'])]);
     if (mode !== 'tt') groups.push(['difficulty', '机器人难度', [[0, '简单'], [1, '普通'], [2, '困难']]]);
     if (mode === 'race' || mode === 'speed') {
       groups.push(['rounds', '锦标赛轮数', [[1, '单局'], [3, '3 轮'], [5, '5 轮']]]);
-      notes.push(`锦标赛按每轮名次累计积分（${POINTS.join(' / ')}）。`);
+      notes.push(`每轮名次积分 ${POINTS.join(' / ')}`);
     }
-    notes.push(`${MODES[mode].icon} ${MODES[mode].name} · ${MODES[mode].desc}。`);
+    notes.push(`当前玩法 · ${MODES[mode].icon} ${MODES[mode].name}`);
   } else if (category === 'items') {
-    groups = [['items', '道具', [[true, '开启'], [false, '禁用道具（纯竞速）']]],
+    groups = [['items', '道具', onOff],
       ['itemRate', '道具箱密度', [[0, '稀少'], [1, '正常'], [2, '密集']]], ['wildlife', '野生动物袭击', onOff]];
     weapons = true;
   } else if (category === 'video') {
     groups = [['quality', '画质', [['auto', '自动'], ['high', '高'], ['mid', '中'], ['low', '低']]],
-      ['shadows', '实时阴影（卡顿时可关闭）', onOff], ['mute', '声音', [[false, '开启'], [true, '静音']]]];
+      ['shadows', '实时阴影', onOff], ['mute', '声音', [[false, '开启'], [true, '静音']]]];
   } else if (category === 'keys') {
-    notes = ['◀ / ▶　左右转向。默认自动俯冲，按住刹车可减速。',
-      '跳　地面按下起跳，腾空后再按住可后空翻。落地前把雪板摆正。',
-      '漂移 + 方向　转得更急，松开时按蓄力喷射。腾空时可用来转体。',
-      '刹车　腾空时按住可抓板，落地前松开。',
-      '道具 / 氮气　使用当前道具，或消耗一格氮气加速。',
-      '表情 / 复位 / 暂停　位于右上角。'];
+    notes = ['◀ / ▶　转向 · 自动俯冲',
+      '跳　起跳 · 空中按住后空翻，落地前摆正',
+      '漂移 + 方向　急转，松开喷射加速 · 空中转体',
+      '刹车　减速 · 空中按住抓板，落地前松开',
+      '道具 / 氮气　放道具 · 消耗一格氮气加速'];
   } else {
-    notes = ['撞上蓝紫色泡泡获得随机道具。名次越靠后，越容易拿到强力道具。',
-      '翻跟头　红旗大跳台、黄旗断崖、绿旗波浪坡都能飞起来。转满整圈并站稳落地可加速。',
-      '技巧链　空翻、转体、抓板、漂移和命中会累积分数与倍率。摔倒会打断技巧链。',
-      '近道　山路两侧的石墙是入口。先降到 100 km/h 以下，再漂过之字弯。',
-      '地形　冰面快但抓地弱。深雪减速，加速带提速。注意雪地摩托、滚石和雪崩。',
-      '装备　车库用改装币升级，商城用雪花币购买。不同装备在转向、空中和抗击飞方面各有特点。'];
+    notes = ['道具　撞蓝紫色泡泡拿道具',
+      '翻跟头　红旗跳台、黄旗断崖、绿旗波浪坡能起飞 · 转满一圈落稳加速',
+      '技巧链　空翻、转体、抓板、漂移、命中连起来叠倍率 · 摔倒或被打中作废',
+      '近道　大弯旁的石墙窄口 · 降到 100 km/h 以下连漂两弯进入',
+      '地形　冰面快但滑 · 深雪减速 · 加速带提速 · 小心雪地摩托、滚石、雪崩'];
   }
   const entries = Object.entries(WEAPONS);
   const total = groups.length * 69 + notes.length * 55 + (weapons ? 34 + Math.ceil(entries.length / 6) * 43 : 0);
@@ -178,8 +174,8 @@ function taskRow(ui, box, { icon, title, desc, progress, ratio = 0, prize, statu
   const contentW = sideX - contentX - 10;
   ui.panel(x + 12, top + 15, 34, 34, '#ede6fb', 17, '#c6b2ef');
   ui.text(icon, x + 29, top + 32, { size: 20, center: true });
-  ui.text(title, contentX, top + 13, { size: 16, color: '#332d49', bold: true, max: contentW });
-  ui.text(desc, contentX, top + 31, { size: 13, color: '#655f78', bold: true, max: contentW });
+  ui.text(title, contentX, top + (desc ? 13 : 24), { size: 16, color: '#332d49', bold: true, max: contentW });
+  if (desc) ui.text(desc, contentX, top + 31, { size: 13, color: '#655f78', bold: true, max: contentW });
   meter(ui, contentX, top + 43, contentW, 15, ratio, '#6b41cf', '#31294c');
   ui.text(progress, contentX + contentW / 2, top + 51, { size: 12, bold: true, center: true, max: contentW - 8 });
   if (openBoard) {
@@ -205,9 +201,9 @@ function drawTasks(ui) {
     prize: `❄ +${TASK_COINS}  ⬢ +${TASK_PARTS}`, status: task.done ? '✔ 已到账' : `+${TASK_XP} 经验 · 进行中`,
   }));
   const weeklyRows = [
-    ['🏅', '赛季积分', '快速赛、联机赛完赛按名次计分', `${data.points || 0} 分`, 'points'],
-    ['💥', '本周击飞', '记录比赛里击飞对手的次数', `${data.hits || 0} 次`, 'hits'],
-    ['⏱', '计时赛最好成绩', '固定赛道用时 ÷ 金牌时间', data.ttTime ? fmtTime(data.ttTime) : '本周还没有成绩', 'tt'],
+    ['🏅', '赛季积分', '快速赛、联机赛按名次计分 · 4 人起 · 普通以上难度', `${data.points || 0} 分`, 'points'],
+    ['💥', '本周击飞', '', `${data.hits || 0} 次`, 'hits'],
+    ['⏱', '计时赛最好成绩', '限固定赛道', data.ttTime ? fmtTime(data.ttTime) : '本周还没有成绩', 'tt'],
   ].map(([icon, title, desc, progress, key]) => ({
     icon, title, desc, progress,
     openBoard: () => {
@@ -220,7 +216,7 @@ function drawTasks(ui) {
     {
       rows: dailyRows, name: '每日任务', title: '今天', countdown: taskResetText(), count: `已完成 ${done} / ${tasks.length}`,
       colors: ['#ffca58', '#e18815'], ink: '#422407', labels: [...tasks.map((_, i) => i + 1), '🎁'],
-      reward: '🏅  全勤奖励', detail: `❄ +${TASK_BONUS}  ⬢ +${TASK_BONUS_PARTS}  ·  完成全部任务后发放`,
+      reward: '🏅  全勤奖励', detail: `❄ +${TASK_BONUS}  ⬢ +${TASK_BONUS_PARTS}`,
       rewardFill: '#fff4d6', rewardStroke: '#edca73', rewardInk: '#755737',
     },
     {
