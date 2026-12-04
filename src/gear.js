@@ -281,15 +281,3 @@ export function rollBox(rng = Math.random) {
   const pool = BOX_POOL.filter((it) => it.tier === tier);
   return pool[(rng() * pool.length) | 0];
 }
-
-// 解锁条件的文字说明
-export function unlockText(u) {
-  if (!u) return '';
-  if (u.box) return '雪花补给箱抽奖';
-  const parts = [];
-  if (u.lv) parts.push(`Lv.${u.lv}`);
-  if (u.cost) parts.push(`❄${u.cost}`);
-  if (u.shop) parts.push('商城');
-  if (u.ach) parts.push('成就解锁');
-  return parts.join(' · ');
-}

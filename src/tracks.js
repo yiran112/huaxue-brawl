@@ -178,6 +178,7 @@ export function medalTimes(length) {
   return [length / 30.5, length / 28, length / 25.5];
 }
 
+// 赛道按等级分成五组，够等级就能在赛道大厅里选
 export const CUPS = [
   { id: 'c1', name: '新手', icon: '❄️', tracks: ['cedar', 'cablecar', 'lumber'], difficulty: 0, botUp: 0, reward: { coins: 400, xp: 300 } },
   { id: 'c2', name: '进阶', icon: '🌙', tracks: ['icelake', 'crystal', 'dusk'], difficulty: 1, botUp: 1, reward: { coins: 700, xp: 450 } },
@@ -186,11 +187,4 @@ export const CUPS = [
   { id: 'c5', name: '名山', icon: '🗻', tracks: ['niseko', 'corbet', 'blanche', 'pipe', 'streif'], difficulty: 2, botUp: 3, reward: { coins: 1800, xp: 1100 } },
 ];
 export const CUP_MAP = Object.fromEntries(CUPS.map((c) => [c.id, c]));
-export const TROPHY = ['', '🥉', '🥈', '🥇'];
-export const TROPHY_NAME = ['', '铜杯', '银杯', '金杯'];
-
-// 赛道按等级分成五组，够等级就能在赛道大厅里选
-export function trackCup(id) {
-  return CUPS.findIndex((c) => c.tracks.includes(id));
-}
 

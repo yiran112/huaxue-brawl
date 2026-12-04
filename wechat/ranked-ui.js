@@ -102,9 +102,7 @@ export function drawRankMenu(ui) {
     }, { fill: active ? '#c9e9ff' : '#304a7a', color: active ? NAVY : '#f0f6ff', size: 17, radius: 6 });
   });
   const matching = !!ui.queue && !!g.rankMode;
-  const seconds = matching ? Math.max(0, Math.floor((Date.now() - ui.queue.at) / 1000)) : 0;
-  const elapsed = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-  ribbon(ui, matching ? `匹配中 ${elapsed}` : '开始匹配', { x: r - goW, y: foot, w: goW, h: 45 }, () => {
+  ribbon(ui, matching ? `匹配中 ${ui.queueClock()}` : '开始匹配', { x: r - goW, y: foot, w: goW, h: 45 }, () => {
     if (g.mini.online) g.startRank(mode.id);
     else ui.toast('联机服务暂不可用', true);
   }, { primary: true, sub: matching ? '点击取消' : '' });

@@ -30,15 +30,15 @@
 
 两款国内产品可以提供竞技、社交和装扮设计参考。公开资料无法推导它们的广告收入结构，也无法当作本项目 IAA 的收入基准。[香肠派对官方 TapTap](https://www.taptap.cn/app/58881) · [香肠派对 App Store](https://apps.apple.com/cn/app/id1326730621) · [球球大作战官方 TapTap](https://www.taptap.cn/app/6239) · [球球大作战 App Store](https://apps.apple.com/cn/app/id996509117) · [巨人网络 2025 年年报](https://static.cninfo.com.cn/finalpage/2026-04-27/1225190389.PDF) · [Snow Panic 官方 Steam 页面](https://store.steampowered.com/app/4572060/Snow_Panic/)
 
-![工作区参考片段中的雪坡追逐与道具击飞](../ref/sheets/s_01.jpg)
+![工作区参考片段中的雪坡追逐与道具击飞](img/s_01.jpg)
 
 附图 1 · 参考片段展示「先看懂谁在追谁，再看懂道具如何反转」，图源为工作区参考素材。
 
-![工作区参考片段中的山羊道具与多人追逐](../ref/sheets/s_05.jpg)
+![工作区参考片段中的山羊道具与多人追逐](img/s_05.jpg)
 
 附图 2 · 山羊和雪道追逐的组合适合用于比对内容辨识度及原创化工作量，图源为工作区参考素材。
 
-![工作区参考片段中的缆车群像与终点](../ref/sheets/s_09.jpg)
+![工作区参考片段中的缆车群像与终点](img/s_09.jpg)
 
 附图 3 · 缆车群像可用来分析多人角色识别。三张附图均为参考片段，当前游戏的已实现功能以源码证据为准。
 

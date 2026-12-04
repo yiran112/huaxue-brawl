@@ -28,7 +28,6 @@ const TABS = ['race', 'growth', 'garage', 'shop', 'look', 'set'];
 // 首页之外每个界面顶栏上的标题。比赛页里点开的几层按 racePick 区分
 const PAGE_TITLE = { growth: '成长', garage: '车库', shop: '商城', look: '装扮', set: '设置' };
 const RACE_TITLE = { track: '赛道大厅', hall: '开房间', room: '创建房间', rank: '排位赛' };
-const DIFF_NAMES = ['简单', '普通', '困难'];
 const MEDAL = ['', '🥉', '🥈', '🥇'];
 const BACK_BUTTONS = '[data-act="back"], [data-act="achClose"], [data-acc="close"], .qpX, #btnLobby, #btnQuit, #btnSkip, #skipDeparture';
 const CONFIRM_BUTTONS = '[data-acc], .confirm, .btn.go, .rbtn.main, .hready, .wardrobe-primary, .ranked-play, [data-act="practice"], [data-act="boxWear"], [data-act="boxFxOk"]';

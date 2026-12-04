@@ -426,6 +426,11 @@ export class MiniUI {
     const info = `${this.queue.label} · ${seconds} 秒${this.game.matchPlayers?.length ? ` · ${this.game.matchPlayers.length} 人` : ''}`;
     if (info !== this.queue.info) { this.queue.info = info; this.invalidate(); }
   }
+  // 匹配已经等了多久，mm:ss。和网页的「匹配中 00:12」一样
+  queueClock() {
+    const s = this.queue ? Math.max(0, Math.floor((Date.now() - this.queue.at) / 1000)) : 0;
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
 
   showHud(on) { this.hudVisible = on; this.invalidate(); }
   showDeparture(on) { this.departureVisible = on; this.invalidate(); }

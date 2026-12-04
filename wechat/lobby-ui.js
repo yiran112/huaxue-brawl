@@ -232,9 +232,21 @@ function raceCard(ui, box) {
   card(ui, go, ui.queue ? ['#ffb03a', '#ff5a2a'] : ['#ffe55e', '#ffb400'],
     { skew: SKEW, radius: 14, stripe: .16, stroke: '#fff3b0', shadow: 4 });
   const label = ui.queue ? '匹配中' : '开始比赛';
-  ui.text(label, go.x + go.w / 2, go.y + go.h / 2, {
-    size: Math.min(39, go.w / 5.1), color: ui.queue ? '#fff' : '#3a2400', bold: true, italic: true, center: true,
-  });
+  const size = Math.min(39, go.w / 5.1);
+  const cy = go.y + go.h / 2;
+  if (ui.queue) {
+    // 和网页一样：大字「匹配中」后面跟小号的等待时间，整组居中，放不下就一起缩
+    const clock = ui.queueClock();
+    const measure = (text, s) => { c.font = ui.font(s, true, true); return c.measureText(text).width; };
+    const fit = Math.min(1, go.w * .84 / (measure(label, size) + size * .26 + measure(clock, size * .62)));
+    const big = size * fit, small = big * .62, gap = big * .26;
+    const a = measure(label, big);
+    const lx = go.x + go.w / 2 - (a + gap + measure(clock, small)) / 2;
+    ui.text(label, lx, cy, { size: big, color: '#fff', bold: true, italic: true });
+    ui.text(clock, lx + a + gap, cy, { size: small, color: '#fff', bold: true, italic: true });
+  } else {
+    ui.text(label, go.x + go.w / 2, cy, { size, color: '#3a2400', bold: true, italic: true, center: true });
+  }
   hit(ui, go, label, () => g.mini.online && r.mode !== 'tt' ? g.startMatch() : g.startTournament(), true);
 }
 
