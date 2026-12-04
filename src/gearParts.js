@@ -384,3 +384,290 @@ export function bakeGear(root, kit) {
   };
   prune(root);
 }
+
+// ---------- 整个角色按关节合并 ----------
+
+// 普通的不透明 Lambert 材质之间只差一个颜色：颜色烘进顶点色以后，不同颜色的零件也能合成一份网格。
+// 带贴图、自发光、半透明、改过着色器的材质不碰，按材质原样合并
+const MAP_SLOTS = ['map', 'alphaMap', 'aoMap', 'bumpMap', 'displacementMap', 'emissiveMap', 'envMap', 'lightMap', 'normalMap', 'specularMap'];
+const plainCompile = THREE.Material.prototype.onBeforeCompile;
+function paintable(m) {
+  if (!m.isMeshLambertMaterial || m.transparent || m.opacity !== 1 || m.alphaTest || m.wireframe || !m.visible) return false;
+  if (m.blending !== THREE.NormalBlending || !m.depthTest || !m.depthWrite || !m.colorWrite || m.polygonOffset || !m.fog) return false;
+  if (!m.toneMapped || m.dithering || m.premultipliedAlpha || m.shadowSide !== null || m.stencilWrite || m.clippingPlanes) return false;
+  if (m.emissive.r || m.emissive.g || m.emissive.b) return false;
+  for (const s of MAP_SLOTS) if (m[s]) return false;
+  if (m.onBeforeCompile !== plainCompile || (m.defines && Object.keys(m.defines).length) || Object.keys(m.userData).length) return false;
+  return true;
+}
+
+// 能并进去的网格：普通的单材质网格，没有挂别的东西（挂着子物体的零件一挪，子物体就跟着丢了）
+function mergeable(o) {
+  if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.children.length || Array.isArray(o.material)) return false;
+  const g = o.geometry;
+  if (!g.attributes.position || !g.attributes.normal || g.drawRange.count !== Infinity || Object.keys(g.morphAttributes).length) return false;
+  return !Object.keys(o.userData).length;
+}
+
+// 一份几何体按矩阵摆好，只留 names 里的属性；保留索引（没有就补一份），镜像过的零件把三角形翻个面
+function placeIndexed(src, matrix, names) {
+  const g = new THREE.BufferGeometry();
+  for (const n of names) g.setAttribute(n, src.attributes[n].clone());
+  const count = src.attributes.position.count;
+  let idx;
+  if (src.index) idx = src.index.array.slice();
+  else {
+    idx = count > 65535 ? new Uint32Array(count) : new Uint16Array(count);
+    for (let i = 0; i < count; i++) idx[i] = i;
+  }
+  g.applyMatrix4(matrix);
+  if (matrix.determinant() < 0) {
+    for (let i = 0; i < idx.length; i += 3) {
+      const t = idx[i + 1];
+      idx[i + 1] = idx[i + 2];
+      idx[i + 2] = t;
+    }
+  }
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+
+const _rel = new THREE.Matrix4();
+const _tint = new THREE.Color();
+
+// 整个角色拼完以后再合一遍：joints 是会动、会显隐、会换材质的节点，原样保留；
+// root 和每个 joint 下面、中间不隔着别的 joint 的不动零件，挪到这个 joint 的坐标里合并——
+// 普通颜色材质的零件合成一份顶点色网格（mat(0xffffff, { vertexColors }) 给材质），其它材质按材质各合一份。
+// 半透明的零件不动：合并会改变它们之间的前后排序。返回新建的几何体（归调用方释放）
+export function compactRig(root, joints, mat) {
+  const made = [];
+  const anchors = [root];
+  for (let a = 0; a < anchors.length; a++) {
+    const anchor = anchors[a];
+    const bins = new Map();
+    const collect = (node) => {
+      for (const ch of node.children) {
+        if (joints.has(ch)) {
+          anchors.push(ch);
+          continue;
+        }
+        if (!ch.visible) continue;
+        if (mergeable(ch) && !ch.material.transparent) {
+          const m = ch.material;
+          const paint = paintable(m);
+          const key = (paint ? `p${m.side}${m.flatShading ? 'f' : ''}` : 'm' + m.uuid) +
+            `|${ch.castShadow}|${ch.receiveShadow}|${ch.renderOrder}|${ch.frustumCulled}|${ch.layers.mask}`;
+          let bin = bins.get(key);
+          if (!bin) bins.set(key, (bin = { paint, src: ch, list: [] }));
+          bin.list.push(ch);
+        }
+        collect(ch);
+      }
+    };
+    collect(anchor);
+    for (const { paint, src, list } of bins.values()) {
+      if (list.length < 2) continue;
+      const m0 = src.material;
+      // 合并后要留的属性：所有零件都有的那几种；材质要用到的（贴图的 uv、顶点色）缺了就不合
+      let names = ['position', 'normal', 'uv', 'color'].filter((n) => list.every((ms) => ms.geometry.attributes[n] && !ms.geometry.attributes[n].isInterleavedBufferAttribute));
+      if (paint) names = names.filter((n) => n === 'position' || n === 'normal');
+      else {
+        if (!m0.vertexColors) names = names.filter((n) => n !== 'color');
+        else if (!names.includes('color')) continue;
+        if (!names.includes('uv')) {
+          if (MAP_SLOTS.some((s) => m0[s])) continue;
+        } else if (!MAP_SLOTS.some((s) => m0[s])) names = names.filter((n) => n !== 'uv');
+      }
+      if (!names.includes('position') || !names.includes('normal')) continue;
+      const parts = list.map((ms) => {
+        _rel.identity();
+        for (let o = ms; o !== anchor; o = o.parent) {
+          // matrixAutoUpdate 关掉的节点，矩阵是调用方自己摆好的，不能按 position / rotation 重算覆盖掉
+          if (o.matrixAutoUpdate) o.updateMatrix();
+          _rel.premultiply(o.matrix);
+        }
+        const g = placeIndexed(ms.geometry, _rel, names);
+        if (paint) {
+          // 颜色烘进顶点：材质本身带顶点色的（已经烘过一遍的衣服、脸）要乘上原来的顶点色
+          const n = g.attributes.position.count;
+          const col = new Float32Array(n * 3);
+          const own = ms.material.vertexColors && ms.geometry.attributes.color;
+          const { r, g: gg, b } = _tint.copy(ms.material.color);
+          for (let i = 0; i < n; i++) {
+            if (own) {
+              col[i * 3] = r * own.getX(i);
+              col[i * 3 + 1] = gg * own.getY(i);
+              col[i * 3 + 2] = b * own.getZ(i);
+            } else {
+              col[i * 3] = r;
+              col[i * 3 + 1] = gg;
+              col[i * 3 + 2] = b;
+            }
+          }
+          g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        }
+        return g;
+      });
+      const merged = mergeGeometries(parts);
+      parts.forEach((g) => g.dispose());
+      if (!merged) continue;
+      for (const ms of list) ms.removeFromParent();
+      const opts = { vertexColors: true };
+      if (m0.side !== THREE.FrontSide) opts.side = m0.side;
+      if (m0.flatShading) opts.flatShading = true;
+      const out = new THREE.Mesh(merged, paint ? mat(0xffffff, opts) : m0);
+      out.castShadow = src.castShadow;
+      out.receiveShadow = src.receiveShadow;
+      out.renderOrder = src.renderOrder;
+      out.frustumCulled = src.frustumCulled;
+      out.layers.mask = src.layers.mask;
+      anchor.add(out);
+      made.push(merged);
+    }
+  }
+  // 零件搬走后空下来的组去掉（关节本身和不是 Group 的挂点留着）
+  const prune = (o) => {
+    for (const ch of [...o.children]) {
+      prune(ch);
+      if (ch.isGroup && !ch.children.length && !joints.has(ch)) ch.removeFromParent();
+    }
+  };
+  prune(root);
+  return made;
+}
+
+// ---------- 远处的替身 ----------
+
+// 把 root 下面眼下看得见的零件，按此刻的姿势整个烤成一两份网格（坐标是 root 自己的坐标）：
+// 受光照的零件一份（颜色烘进顶点色），自己发光的零件（MeshBasic、自发光很强的）另一份，夜里远处也还亮着。
+// 半透明的、带贴图的不要（光晕、贴花这些细节离远了本来就看不清）。
+// 顺手按 cell 大小的格子把顶点归并（同一格、法线朝向差不多的顶点合成一个，缩成一点的三角形扔掉）：
+// 离镜头几十米时一格还不到一个像素，看不出区别，三角形却少一大半。法线按大致朝向分开归并，
+// 薄片的正反两面、方块的棱角不会被并成一团。返回 { lit, glow }（BufferGeometry 或 null，归调用方释放）
+const _sm = new THREE.Matrix4();
+const _sn = new THREE.Matrix3();
+const _sv = new THREE.Vector3();
+const _sc = new THREE.Color();
+const _se = new THREE.Color();
+function standInBin() {
+  return { map: new Map(), px: [], py: [], pz: [], nx: [], ny: [], nz: [], r: [], g: [], b: [], n: [], tris: [], seen: new Set() };
+}
+function addStandInPart(bin, mesh, matrix, cell, glowFrom) {
+  const geo = mesh.geometry;
+  const pos = geo.attributes.position;
+  const nor = geo.attributes.normal;
+  if (!pos || !nor) return;
+  const mat = mesh.material;
+  const vc = mat.vertexColors ? geo.attributes.color : null;
+  _sn.getNormalMatrix(matrix);
+  const flip = matrix.determinant() < 0;
+  const inv = 1 / cell;
+  const ids = new Int32Array(pos.count);
+  for (let v = 0; v < pos.count; v++) {
+    _sv.fromBufferAttribute(pos, v).applyMatrix4(matrix);
+    const x = _sv.x, y = _sv.y, z = _sv.z;
+    _sv.fromBufferAttribute(nor, v).applyMatrix3(_sn).normalize();
+    _sc.copy(mat.color);
+    if (vc) _sc.r *= vc.getX(v), _sc.g *= vc.getY(v), _sc.b *= vc.getZ(v);
+    if (glowFrom) _sc.multiplyScalar(0.6).add(glowFrom), _sc.r = Math.min(1, _sc.r), _sc.g = Math.min(1, _sc.g), _sc.b = Math.min(1, _sc.b);
+    // 格子坐标（角色身上不超过 ±4 米，每轴 512 格够用）+ 法线大致朝向（每轴 -1 / 0 / 1，共 26 种）
+    const ix = (Math.round(x * inv) + 256) & 511;
+    const iy = (Math.round(y * inv) + 256) & 511;
+    const iz = (Math.round(z * inv) + 256) & 511;
+    const nb = (Math.round(_sv.x) + 1) * 9 + (Math.round(_sv.y) + 1) * 3 + Math.round(_sv.z) + 1;
+    const key = ((ix * 512 + iy) * 512 + iz) * 27 + nb;
+    let id = bin.map.get(key);
+    if (id === undefined) {
+      id = bin.n.length;
+      bin.map.set(key, id);
+      bin.px.push(0); bin.py.push(0); bin.pz.push(0);
+      bin.nx.push(0); bin.ny.push(0); bin.nz.push(0);
+      bin.r.push(0); bin.g.push(0); bin.b.push(0);
+      bin.n.push(0);
+    }
+    bin.px[id] += x; bin.py[id] += y; bin.pz[id] += z;
+    bin.nx[id] += _sv.x; bin.ny[id] += _sv.y; bin.nz[id] += _sv.z;
+    bin.r[id] += _sc.r; bin.g[id] += _sc.g; bin.b[id] += _sc.b;
+    bin.n[id]++;
+    ids[v] = id;
+  }
+  const index = geo.index;
+  const start = Math.max(0, geo.drawRange.start);
+  const end = Math.min(index ? index.count : pos.count, geo.drawRange.start + geo.drawRange.count);
+  const N = 1 << 17; // 三个编号拼成一个数，不超过 2^51，精度够
+  for (let i = start; i + 2 < end; i += 3) {
+    let a = ids[index ? index.getX(i) : i];
+    let b = ids[index ? index.getX(i + 1) : i + 1];
+    let c = ids[index ? index.getX(i + 2) : i + 2];
+    if (flip) {
+      const t = b;
+      b = c;
+      c = t;
+    }
+    if (a === b || b === c || a === c) continue;
+    // 同一个三角形（同样的绕向）只留一份：转到最小的顶点打头再比
+    let k;
+    if (a < b && a < c) k = (a * N + b) * N + c;
+    else if (b < c) k = (b * N + c) * N + a;
+    else k = (c * N + a) * N + b;
+    if (bin.seen.has(k)) continue;
+    bin.seen.add(k);
+    bin.tris.push(a, b, c);
+  }
+}
+function finishStandIn(bin) {
+  if (!bin.tris.length) return null;
+  const n = bin.n.length;
+  const pos = new Float32Array(n * 3);
+  const nor = new Float32Array(n * 3);
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const k = 1 / bin.n[i];
+    pos[i * 3] = bin.px[i] * k;
+    pos[i * 3 + 1] = bin.py[i] * k;
+    pos[i * 3 + 2] = bin.pz[i] * k;
+    _sv.set(bin.nx[i], bin.ny[i], bin.nz[i]);
+    if (_sv.lengthSq() < 1e-8) _sv.set(0, 1, 0);
+    _sv.normalize();
+    nor[i * 3] = _sv.x;
+    nor[i * 3 + 1] = _sv.y;
+    nor[i * 3 + 2] = _sv.z;
+    col[i * 3] = bin.r[i] * k;
+    col[i * 3 + 1] = bin.g[i] * k;
+    col[i * 3 + 2] = bin.b[i] * k;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(bin.tris) : new Uint16Array(bin.tris), 1));
+  g.computeBoundingSphere();
+  return g;
+}
+// base：root 本身在目标坐标里的矩阵（默认单位矩阵，即 root 的子零件按 root 的坐标烤）
+export function bakeStandIn(root, cell, base = null) {
+  const lit = standInBin();
+  const glow = standInBin();
+  const walk = (o, parent) => {
+    for (const ch of o.children) {
+      if (!ch.visible) continue;
+      if (ch.matrixAutoUpdate) ch.updateMatrix();
+      const m = new THREE.Matrix4().multiplyMatrices(parent, ch.matrix);
+      const mat = ch.material;
+      if (ch.isMesh && !ch.isInstancedMesh && !ch.isSkinnedMesh && mat && !Array.isArray(mat) && mat.visible &&
+        !mat.transparent && mat.opacity >= 1 && !mat.map && !mat.alphaMap && mat.color) {
+        let from = null;
+        if (mat.emissive) {
+          _se.copy(mat.emissive).multiplyScalar(mat.emissiveIntensity ?? 1);
+          if (Math.max(_se.r, _se.g, _se.b) > 0.3) from = _se;
+        }
+        if (mat.isMeshBasicMaterial) addStandInPart(glow, ch, m, cell, null);
+        else if (from) addStandInPart(glow, ch, m, cell, from);
+        else addStandInPart(lit, ch, m, cell, null);
+      }
+      walk(ch, m);
+    }
+  };
+  walk(root, base ? base.clone() : _sm.identity().clone());
+  return { lit: finishStandIn(lit), glow: finishStandIn(glow) };
+}

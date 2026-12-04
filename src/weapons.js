@@ -12,6 +12,7 @@ const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3();
 const _e = new THREE.Euler();
 const UP = new THREE.Vector3(0, 1, 0);
+const _obs = []; // 飞行道具查附近障碍时复用的桶列表
 
 const FREEZE_R = 5; // 冰爆半径
 const FREEZE_TIME = 2.6;
@@ -135,6 +136,49 @@ function disposeObj(o) {
   o.removeFromParent();
 }
 
+// 雪球、冰锥每一发长得都一样：几何体和材质全场共用一份，打完不释放，下一发接着用
+// （以前每发新建一套、炸完释放，连发时一直在分配显存，最后一个材质释放时着色器程序还会被删掉重编）
+let shots = null;
+function shotParts() {
+  shots ??= {
+    ballGeo: new THREE.IcosahedronGeometry(0.8, 1),
+    ballMat: new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x7f96c4, emissiveIntensity: 0.35, flatShading: true }),
+    iceGeo: new THREE.OctahedronGeometry(0.5, 0),
+    iceMat: new THREE.MeshBasicMaterial({ color: 0x1f9cff, transparent: true, opacity: 0.9, fog: false }),
+    coreGeo: new THREE.OctahedronGeometry(0.28, 0),
+    coreMat: new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }),
+    // 轰炸标记圈、雷击标记圈、钩索、大雪球、加特林曳光弹：形状都是固定的，同样共用
+    markGeo: new THREE.RingGeometry(0.75, 1, 28).rotateX(-Math.PI / 2),
+    strikeGeo: new THREE.RingGeometry(0.8, 1, 24).rotateX(-Math.PI / 2),
+    ropeGeo: new THREE.CylinderGeometry(0.05, 0.05, 1, 5),
+    ropeMat: new THREE.MeshBasicMaterial({ color: 0xffd23c, fog: false }),
+    bigGeo: new THREE.IcosahedronGeometry(2.4, 1),
+    bigMat: new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }),
+    tracerGeo: new THREE.CylinderGeometry(1, 1, 1, 5),
+    tracerMat: new THREE.MeshBasicMaterial({ color: 0xff9a14, fog: false }),
+  };
+  return shots;
+}
+
+// 开局预编译着色器用（见 main.js warmShaders）：比赛里第一次放出来才建的道具，各拿一个临时网格挂进场景编译一遍，
+// 第一发火箭、第一次轰炸就不用现编着色器（手机上会顿一下）。模板克隆出来的模型和上面的共用几何体、材质都不归这里，
+// 用完摘下来就行；轰炸 / 雷击标记圈每次自己新建材质，这里留一份参数一样的材质常驻，着色器程序就一直在
+let warmMark = null;
+let warmTracer = null;
+export function weaponWarmMeshes() {
+  const sp = shotParts();
+  warmMark ??= new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  // 加特林的曳光弹是 InstancedMesh 画的（实例化的着色器和普通网格不是同一个），预编译也得用 InstancedMesh；常驻一个，不用每局新建
+  warmTracer ??= new THREE.InstancedMesh(sp.tracerGeo, sp.tracerMat, 1);
+  const out = [
+    new THREE.Mesh(sp.ballGeo, sp.ballMat), new THREE.Mesh(sp.iceGeo, sp.iceMat), new THREE.Mesh(sp.coreGeo, sp.coreMat),
+    new THREE.Mesh(sp.ropeGeo, sp.ropeMat), new THREE.Mesh(sp.bigGeo, sp.bigMat), warmTracer,
+    new THREE.Mesh(sp.markGeo, warmMark),
+    buildRocket(0xffd23c), buildRocket(0xe8eaee), buildDynamite(), buildJet(), buildQuadruped('goat'),
+  ];
+  return out;
+}
+
 class Projectile {
   // ex：联机时别人开火带过来的数据（这里是追踪目标）；本机开火时为 null
   constructor(W, owner, kind, ex) {
@@ -156,21 +200,17 @@ class Projectile {
     } else if (kind === 'snowball') {
       // 大雪球：差不多半人高，一路滚一路掉雪渣
       this.R = 0.8;
-      this.mesh = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(this.R, 1),
-        new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x7f96c4, emissiveIntensity: 0.35, flatShading: true })
-      );
+      const sp = shotParts();
+      this.mesh = new THREE.Mesh(sp.ballGeo, sp.ballMat);
       this.mesh.castShadow = true;
       this.mesh.scale.setScalar(0.35);
-      this.ownGeo = true;
     } else {
       // 冰晶弹：一根发蓝光的大冰锥，里面一条白芯
       this.R = 0.5;
-      this.mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshBasicMaterial({ color: 0x1f9cff, transparent: true, opacity: 0.9, fog: false }));
+      const sp = shotParts();
+      this.mesh = new THREE.Mesh(sp.iceGeo, sp.iceMat);
       this.mesh.scale.set(1.3, 1.3, 4.2);
-      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
-      this.mesh.add(core);
-      this.ownGeo = true;
+      this.mesh.add(new THREE.Mesh(sp.coreGeo, sp.coreMat));
     }
     this.game.scene.add(this.mesh);
   }
@@ -208,12 +248,21 @@ class Projectile {
       }
       let blocked = false;
       if (this.pos.y - gh < 7) {
-        course.forObstacles(-this.pos.z, 12, (o) => {
-          const dx = o.x - this.pos.x;
-          const dz = o.z - this.pos.z;
-          const rr = o.r + (this.kind === 'snowball' ? 0.6 : 0.3);
-          if (dx * dx + dz * dz < rr * rr) blocked = true;
-        });
+        const pad = this.kind === 'snowball' ? 0.6 : 0.3;
+        const lists = course.obstacleLists(-this.pos.z, 12, _obs);
+        for (let li = 0; li < lists.length && !blocked; li++) {
+          const arr = lists[li];
+          for (let oi = 0; oi < arr.length; oi++) {
+            const o = arr[oi];
+            const dx = o.x - this.pos.x;
+            const dz = o.z - this.pos.z;
+            const rr = o.r + pad;
+            if (dx * dx + dz * dz < rr * rr) {
+              blocked = true;
+              break;
+            }
+          }
+        }
       }
       if (blocked) return this.hit(null);
     }
@@ -296,14 +345,6 @@ class Projectile {
 
   dispose() {
     disposeObj(this.mesh);
-    if (this.ownGeo) {
-      this.mesh.traverse((o) => {
-        if (o.isMesh) {
-          o.geometry.dispose();
-          o.material.dispose();
-        }
-      });
-    }
   }
 }
 
@@ -506,15 +547,15 @@ class Airstrike {
     this.t = 0;
     this.delay = lead;
     this.bombs = [];
-    this.markGeo = new THREE.RingGeometry(0.75, 1, 28);
-    this.markGeo.rotateX(-Math.PI / 2);
+    // 六个标记圈一起闪、透明度一样：共用一份圈和一个材质
+    this.markMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, fog: false });
     for (let i = 0; i < 6; i++) {
       const d = dc + (i - 2.5) * 12;
       const x = given ? spec.xs[i] : Math.round((course.cx(d) + lat + (Math.random() - 0.5) * 9) * 10) / 10;
       this.spec.xs.push(x);
       const z = -d;
       const pos = new THREE.Vector3(x, course.height(x, z), z);
-      const mark = new THREE.Mesh(this.markGeo, new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      const mark = new THREE.Mesh(shotParts().markGeo, this.markMat);
       mark.position.copy(pos);
       mark.position.y += 0.5;
       mark.scale.setScalar(6);
@@ -551,16 +592,14 @@ class Airstrike {
       this.game.fx.smokeTrail(_v, 1.1);
     }
     let pending = false;
+    this.markMat.opacity = 0.55 + 0.45 * Math.sin(this.t * 22);
     for (const b of this.bombs) {
       if (b.done) continue;
       pending = true;
-      const pulse = 0.55 + 0.45 * Math.sin(this.t * 22);
-      b.mark.material.opacity = pulse;
       b.mark.scale.setScalar(6 * (1 - 0.35 * Math.min(1, this.t / b.at)));
       if (this.t >= b.at) {
         b.done = true;
         b.mark.removeFromParent();
-        b.mark.material.dispose();
         this.W.explode(b.pos, 9, this.owner, WEAPONS.airstrike.name);
       }
     }
@@ -568,13 +607,8 @@ class Airstrike {
   }
 
   dispose() {
-    for (const b of this.bombs) {
-      if (!b.done) {
-        b.mark.removeFromParent();
-        b.mark.material.dispose();
-      }
-    }
-    this.markGeo.dispose();
+    for (const b of this.bombs) if (!b.done) b.mark.removeFromParent();
+    this.markMat.dispose();
     disposeObj(this.jet);
   }
 }
@@ -591,9 +625,7 @@ class Strike {
     this.t = delay;
     this.isStrike = true;
     this.spot = null;
-    this.geo = new THREE.RingGeometry(0.8, 1, 24);
-    this.geo.rotateX(-Math.PI / 2);
-    this.mark = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    this.mark = new THREE.Mesh(shotParts().strikeGeo, new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     this.game.scene.add(this.mark);
   }
 
@@ -626,7 +658,6 @@ class Strike {
 
   dispose() {
     this.mark.removeFromParent();
-    this.geo.dispose();
     this.mark.material.dispose();
   }
 }
@@ -635,8 +666,8 @@ class Rope {
   constructor(W, owner) {
     this.game = W.game;
     this.owner = owner;
-    this.geo = new THREE.CylinderGeometry(0.05, 0.05, 1, 5);
-    this.mesh = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ color: 0xffd23c, fog: false }));
+    const sp = shotParts();
+    this.mesh = new THREE.Mesh(sp.ropeGeo, sp.ropeMat);
     this.game.scene.add(this.mesh);
   }
 
@@ -659,8 +690,6 @@ class Rope {
 
   dispose() {
     this.mesh.removeFromParent();
-    this.geo.dispose();
-    this.mesh.material.dispose();
   }
 }
 
@@ -675,8 +704,8 @@ class BigBall {
     this.yaw = owner.yaw;
     this.speed = Math.max(owner.speed + 6, 28);
     this.life = 8;
-    this.geo = new THREE.IcosahedronGeometry(this.R, 1);
-    this.mesh = new THREE.Mesh(this.geo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }));
+    const sp = shotParts();
+    this.mesh = new THREE.Mesh(sp.bigGeo, sp.bigMat); // 半径就是 this.R（2.4）
     this.mesh.castShadow = true;
     this.game.scene.add(this.mesh);
     this.cool = new Map();
@@ -741,8 +770,6 @@ class BigBall {
 
   dispose() {
     this.mesh.removeFromParent();
-    this.geo.dispose();
-    this.mesh.material.dispose();
   }
 }
 
@@ -761,9 +788,8 @@ class Gatling {
     this.a = new THREE.Vector3();
     this.dir = new THREE.Vector3();
     this.right = new THREE.Vector3();
-    this.geo = new THREE.CylinderGeometry(1, 1, 1, 5);
-    this.mat = new THREE.MeshBasicMaterial({ color: 0xff9a14, fog: false });
-    this.mesh = new THREE.InstancedMesh(this.geo, this.mat, 48);
+    const sp = shotParts();
+    this.mesh = new THREE.InstancedMesh(sp.tracerGeo, sp.tracerMat, 48);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -921,15 +947,20 @@ class Gatling {
       this.mesh.setMatrixAt(n++, _m);
     }
     this.mesh.count = n;
-    this.mesh.instanceMatrix.needsUpdate = true;
+    // 只传这一帧用到的几根
+    const im = this.mesh.instanceMatrix;
+    if (n) {
+      im.clearUpdateRanges();
+      im.addUpdateRange(0, n * 16);
+      im.needsUpdate = true;
+    }
     return !this.done || T.length > 0;
   }
 
   dispose() {
     this.owner.gatFiring = false;
     this.mesh.removeFromParent();
-    this.geo.dispose();
-    this.mat.dispose();
+    this.mesh.dispose(); // 只释放这一梭子自己的实例矩阵，曳光弹的形状和材质是共用的
   }
 }
 

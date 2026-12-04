@@ -2,6 +2,7 @@
 // 用一块自己的小画布来拍，不碰主画面；拍过的图按「装备 + 板子颜色」记住，颜色变了才重拍。
 import * as THREE from 'three';
 import { Skier } from './skier.js';
+import { applyToneMapping } from './look.js';
 
 const W = 320;
 const H = 192;
@@ -23,6 +24,8 @@ function getStage() {
     renderer.setPixelRatio(1);
     renderer.setSize(W, H, false);
     renderer.setClearColor(0x000000, 0);
+    // 和比赛画面用同一条色调映射：look.js 给所有受光照的材质加了轮廓光，不压一压高光，这里的人会比比赛里亮、发白
+    applyToneMapping(renderer);
     const scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5a94, 1.4));
     const sun = new THREE.DirectionalLight(0xffffff, 2);

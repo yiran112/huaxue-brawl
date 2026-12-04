@@ -1,42 +1,55 @@
 // 全局配置：主题、武器、角色预设、规则
 import { iconToken } from './icon-art.js';
 
+// 灯光按“阳光 + 天光”配：阳光偏暖、天光偏青蓝。受光照的颜色经过 look.js 的色调映射，
+// 亮到快冲出白色的部分（阳光下的雪）会被平滑压住，所以阳光可以给足，雪坡的明暗还看得出；
+// 天光就是影子里的颜色，给得比较亮、偏青，影子是透亮的蓝而不是发黑的深蓝紫。
+// 下面几项只管画面（look.js、main.js 的 applyTheme 用）：
+// snowSun / snowSky：地上白雪受的阳光 / 天光再乘多少。人、树、石头不受影响，只把雪压到色调映射曲线的肩膀下面，
+//   迎光和背光的坡、沟纹、起伏在阳光下也分得出（不压的话晴天的雪在曲线顶上挤成一片白）
+// relief：地形起伏烘进顶点色的强度（阴天光平，靠它看出雪包和跳台）
+// sunSize：太阳光晕的大小；skyGlow：天空里太阳那一侧的光晕强度；sheen：迎光时远处雪面的反光强度
+// cloudGlow：云自己发的一点光（黄昏太阳低，云顶照不到多少光，不补一点会发灰发褐）
 export const THEMES = {
   day: {
     name: '晴空雪岭',
-    skyTop: 0x1a63d8, skyHor: 0xbfe2ff, fog: 0xcbe4ff, fogNear: 260, fogFar: 1700,
-    sunDir: [0.55, 0.52, 0.35], sunColor: 0xfff0c0, sunInt: 4.4, sunDisc: 0xffffff,
-    hemiSky: 0x5f8fff, hemiGround: 0xc9dcff, hemiInt: 1.75,
+    skyTop: 0x1a63d8, skyHor: 0xbfe2ff, fog: 0xcbe4ff, fogNear: 220, fogFar: 1600,
+    sunDir: [0.55, 0.52, 0.35], sunColor: 0xfff0c8, sunInt: 5.0, sunDisc: 0xffffff,
+    hemiSky: 0x7aa8ff, hemiGround: 0xbccde6, hemiInt: 2.0,
     snow: 0xffffff, rock: 0xc8632b, rock2: 0x9e4a22,
     tree: 0x1d5a3d, tree2: 0x2c7a4b, trunk: 0x6b4226,
     cloud: 0xffffff, snowfall: 0, aurora: false, stars: false,
+    snowSun: 0.62, snowSky: 0.9, relief: 1, sunSize: 900, skyGlow: 1, sheen: 0.08, cloudGlow: 0.24,
   },
   sunset: {
     name: '黄昏金顶',
     skyTop: 0x4f79c9, skyHor: 0xffd493, fog: 0xffd7a6, fogNear: 200, fogFar: 1500,
     sunDir: [0.22, 0.2, -1], sunColor: 0xffb060, sunInt: 4.6, sunDisc: 0xfff2c4,
-    hemiSky: 0x8f86cf, hemiGround: 0xffd4ae, hemiInt: 1.45,
+    hemiSky: 0x958cd6, hemiGround: 0xffd2a8, hemiInt: 1.65,
     snow: 0xfff4e8, rock: 0xb95a2a, rock2: 0x8a4020,
     tree: 0x2a5a36, tree2: 0x3d7440, trunk: 0x6b4226,
     cloud: 0xffe6c4, snowfall: 0, aurora: false, stars: false,
+    snowSun: 0.5, snowSky: 0.9, relief: 1, sunSize: 560, skyGlow: 0.55, sheen: 0.045, cloudGlow: 0.4,
   },
   storm: {
     name: '暴雪紫岩',
     skyTop: 0x8aa0cc, skyHor: 0xd6e0f2, fog: 0xccd7ee, fogNear: 70, fogFar: 620,
-    sunDir: [-0.4, 0.7, 0.3], sunColor: 0xe8ecff, sunInt: 2.2, sunDisc: 0xf0f4ff,
-    hemiSky: 0x8fa6e6, hemiGround: 0xd5def5, hemiInt: 2.1,
+    sunDir: [-0.4, 0.7, 0.3], sunColor: 0xf2f3ff, sunInt: 2.6, sunDisc: 0xf0f4ff,
+    hemiSky: 0xb4c4ea, hemiGround: 0xe2e8f6, hemiInt: 2.0,
     snow: 0xf3f6ff, rock: 0x6c5a88, rock2: 0x53446e,
     tree: 0x29535c, tree2: 0x3a6c70, trunk: 0x4e3a34,
     cloud: 0xe4eaf6, snowfall: 1, aurora: false, stars: false,
+    snowSun: 0.72, snowSky: 0.8, relief: 1.5, sunSize: 900, skyGlow: 1, sheen: 0.08, cloudGlow: 0.24,
   },
   night: {
     name: '极光之夜',
-    skyTop: 0x040a22, skyHor: 0x1c3d6e, fog: 0x14294c, fogNear: 140, fogFar: 1300,
-    sunDir: [-0.35, 0.6, -0.5], sunColor: 0xb6ccff, sunInt: 2.5, sunDisc: 0xeef4ff,
-    hemiSky: 0x2f55ad, hemiGround: 0x3b5c9c, hemiInt: 1.5,
+    skyTop: 0x040a22, skyHor: 0x1f4677, fog: 0x1a3762, fogNear: 140, fogFar: 1300,
+    sunDir: [-0.35, 0.6, -0.5], sunColor: 0xb8ccff, sunInt: 2.6, sunDisc: 0xeef4ff,
+    hemiSky: 0x4d64b8, hemiGround: 0x546ca0, hemiInt: 1.8,
     snow: 0xdde8ff, rock: 0x4a5a7c, rock2: 0x37445f,
-    tree: 0x12323b, tree2: 0x1b4a4a, trunk: 0x2e2622,
+    tree: 0x163c46, tree2: 0x205456, trunk: 0x2e2622,
     cloud: 0x2a3d66, snowfall: 0.25, aurora: true, stars: true,
+    snowSun: 1, snowSky: 1, relief: 1.25, sunSize: 420, skyGlow: 1, sheen: 0.08, cloudGlow: 0.2,
   },
 };
 export const THEME_KEYS = Object.keys(THEMES);

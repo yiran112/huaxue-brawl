@@ -225,6 +225,8 @@ export class Showroom {
     if (this.gear) this.gear.removeFromParent();
     this.gear = null;
     if (!gearOnly) {
+      // 不做按关节合并：展台上一次只画一个人，合并省下的绘制次数不多，
+      // 可玩家每点一下换装都要重拼一遍，合并那一下在手机上反而会让点击卡一下
       this.skier = new Skier({ ...look });
       this.turn.add(this.skier.group);
       return;

@@ -151,8 +151,11 @@ export class Replay {
     this.boomed = false;
     this.camInit = false;
     this.puppets = g.racers.map((r) => {
-      const p = new Skier(r.skier.look);
+      // 回放替身和比赛里的人一样按关节合并，绘制次数不比比赛时多
+      const p = new Skier(r.skier.look).compact();
       if (r.skier.teamFlag) p.setTeam(r.skier.teamCloth.material.color.getHex());
+      // 离回放镜头远的替身也换成一整块（回放开始后一帧烤一个，见 main.js prepView）
+      p.wantStandIn = true;
       g.scene.add(p.group);
       return p;
     });

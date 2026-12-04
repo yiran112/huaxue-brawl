@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smooth, mulberry32, makeNoise, pickWeighted } from './util.js';
-import { mesh } from './skier.js';
+import { mesh, SHARED } from './skier.js';
+import { compactRig } from './gearParts.js';
 import { buildLandmarks, buildPads, buildRouteSigns } from './landmarks.js';
+import { SNOW_UNIFORMS, snowFragment } from './look.js';
 
 const STEP = 2;
 const D0 = -140;
@@ -28,9 +30,63 @@ const WALL_R = 2.3; // 石墙石块尺寸
 const ROW_STEP = 3;
 const ROW_D0 = -116;
 const TERRAIN_CHUNK_ROWS = 60; // 地形按这么多行切成一段，镜头外的段不画
+
+// 远处地形段的简化索引（顶点还是原来那份，只是少连一些）：行隔一行取一行，中间精细带的列也隔一列取一列，
+// 三角形大约剩三成。段的首尾两行始终用全部的列，挨着首尾的那一条用扇形三角形从全列过渡到半列，
+// 所以不管相邻的段是精细还是简化，接缝上的顶点都一一对上，不会裂缝
+function terrainLodIndex(r0, r1, cols, NO, NF) {
+  const full = [];
+  for (let j = 0; j < cols; j++) full.push(j);
+  const half = full.filter((j) => j < NO || j >= NO + NF - 1 || (j - NO) % 2 === 0);
+  const rows = [];
+  for (let r = r0; r < r1; r += 2) rows.push(r);
+  rows.push(r1);
+  const out = [];
+  const tri = (a, b, c) => out.push(a, b, c);
+  for (let i = 0; i < rows.length - 1; i++) {
+    const ta = rows[i] * cols;
+    const ba = rows[i + 1] * cols;
+    const topFull = rows[i] === r0;
+    const botFull = rows[i + 1] === r1;
+    if (topFull === botFull) {
+      // 上下两行列数一样：普通的一格两个三角形，对角线方向和 buildTerrain 一致
+      const cs = topFull ? full : half;
+      for (let k = 0; k < cs.length - 1; k++) {
+        const a = ta + cs[k], b = ta + cs[k + 1], c = ba + cs[k], d = ba + cs[k + 1];
+        tri(a, b, c);
+        tri(b, d, c);
+      }
+      continue;
+    }
+    for (let k = 0; k < half.length - 1; k++) {
+      const h0 = half[k], h1 = half[k + 1];
+      if (h1 - h0 === 1) {
+        tri(ta + h0, ta + h1, ba + h0);
+        tri(ta + h1, ba + h1, ba + h0);
+      } else if (topFull) {
+        // 上面全列（三个点）、下面半列（两个点）
+        const m = h0 + 1;
+        tri(ta + h0, ta + m, ba + h0);
+        tri(ta + m, ta + h1, ba + h1);
+        tri(ta + m, ba + h1, ba + h0);
+      } else {
+        // 上面半列、下面全列
+        const m = h0 + 1;
+        tri(ta + h0, ta + h1, ba + m);
+        tri(ta + h0, ba + m, ba + h0);
+        tri(ta + h1, ba + h1, ba + m);
+      }
+    }
+  }
+  return new Uint32Array(out);
+}
 const ROCK_HULL = 1.25; // 岩石模型最远的顶点离中心有多远（相对缩放尺寸）
 const TREE_SINK = 3; // 树干往地下多伸的长度：陡坡上靠下坡的一侧才不会露出悬空的树根
-const TREE_LOD_NEAR = 300; // 整段树都比这个距离远时换成低模
+// 树林按 300 米一段（CHUNK）建低模；精模再细分成 100 米一格、左右两边分开（一格大约 100×100 米），
+// 镜头附近只有几格用精模，阴影相机（±95 米的框）也只画框里那几格。远近的分界按画质档位给，见 quality.js treeNear
+const TREE_CELL = 100;
+const TREE_CELLS = CHUNK / TREE_CELL;
+const LOD_HOLD = 15; // 精模 / 替身来回切换的缓冲：进 treeNear 换精模，要再远出这么多才换回低模，停在分界上不会一闪一闪
 // 起点 / 终点拱门的半径。拱门模型在 main.js 的 buildWorld 里创建，这里要和那边保持一致
 const ARCH_START_R = 14;
 const ARCH_FINISH_R = 12.5;
@@ -190,6 +246,68 @@ function makeRockGeo(rng, theme) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.deleteAttribute('uv');
   return g;
+}
+
+// 地形网格上每个点比周围（左右 RX、前后 RD 米内）鼓出来多少米：沿每个方向在窗口里拟合一条直线，
+// 看这一点高出直线多少，两个方向加起来。用拟合直线而不是取平均，是因为整条赛道都是斜坡、行距又有疏有密
+// （跳台附近加密），取平均会把“斜坡 + 疏密不均”误当成起伏。前后方向比较时按左右方向的坡度把列的横向偏移补回来
+// （岔路那一段每行的列位置会横着挪）。只在建赛道时算一遍
+const RELIEF_RX = 3;
+const RELIEF_RD = 4;
+function terrainRelief(pos, rowD, cols) {
+  const rows = rowD.length;
+  const n = rows * cols;
+  const out = new Float32Array(n);
+  const slopeX = new Float32Array(n);
+  const h = (i) => pos[i * 3 + 1];
+  const xAt = (i) => pos[i * 3];
+  // 加权（越近权重越大）拟合 h = a + b·t，返回 t=0 处的 a；只有一个点时就是它自己
+  const fit = (S0, S1, S2, Sh, Sth, self) => {
+    const det = S0 * S2 - S1 * S1;
+    return det > 1e-6 ? (S2 * Sh - S1 * Sth) / det : self;
+  };
+  for (let r = 0; r < rows; r++) {
+    const base = r * cols;
+    for (let j = 0; j < cols; j++) {
+      const i = base + j;
+      const x0 = xAt(i);
+      let S0 = 0, S1 = 0, S2 = 0, Sh = 0, Sth = 0;
+      for (let k = j; k >= 0; k--) {
+        const t = xAt(base + k) - x0;
+        if (t < -RELIEF_RX) break;
+        const w = 1 - Math.abs(t) / (RELIEF_RX * 1.25);
+        S0 += w; S1 += w * t; S2 += w * t * t; Sh += w * h(base + k); Sth += w * t * h(base + k);
+      }
+      for (let k = j + 1; k < cols; k++) {
+        const t = xAt(base + k) - x0;
+        if (t > RELIEF_RX) break;
+        const w = 1 - Math.abs(t) / (RELIEF_RX * 1.25);
+        S0 += w; S1 += w * t; S2 += w * t * t; Sh += w * h(base + k); Sth += w * t * h(base + k);
+      }
+      const det = S0 * S2 - S1 * S1;
+      slopeX[i] = det > 1e-6 ? (S0 * Sth - S1 * Sh) / det : 0;
+      out[i] = h(i) - fit(S0, S1, S2, Sh, Sth, h(i));
+    }
+  }
+  for (let j = 0; j < cols; j++) {
+    for (let r = 0; r < rows; r++) {
+      const i = r * cols + j;
+      const d0 = rowD[r];
+      const x0 = xAt(i);
+      let S0 = 0, S1 = 0, S2 = 0, Sh = 0, Sth = 0;
+      const add = (k) => {
+        const t = rowD[k] - d0;
+        const w = 1 - Math.abs(t) / (RELIEF_RD * 1.25);
+        const q = k * cols + j;
+        const hv = h(q) + slopeX[q] * (x0 - xAt(q));
+        S0 += w; S1 += w * t; S2 += w * t * t; Sh += w * hv; Sth += w * t * hv;
+      };
+      for (let k = r; k >= 0 && rowD[k] >= d0 - RELIEF_RD; k--) add(k);
+      for (let k = r + 1; k < rows && rowD[k] <= d0 + RELIEF_RD; k++) add(k);
+      out[i] += h(i) - fit(S0, S1, S2, Sh, Sth, h(i));
+    }
+  }
+  return out;
 }
 
 export class Course {
@@ -981,6 +1099,19 @@ export class Course {
     }
   }
 
+  // 和 forObstacles 查的范围一样，只是把这一段的几个桶放进 out（调用方复用的数组）让调用方自己循环：
+  // 每人每帧都要查的地方（撞障碍、机器人躲障碍、飞行道具）用它，免得每次新建一个回调函数
+  obstacleLists(d, range, out) {
+    out.length = 0;
+    const b0 = Math.floor((d - range) / BUCKET);
+    const b1 = Math.floor((d + range) / BUCKET);
+    for (let b = b0; b <= b1; b++) {
+      const arr = this.obstacles.get(b);
+      if (arr) out.push(arr);
+    }
+    return out;
+  }
+
   nearSpecial(d) {
     if (d < 230 || d > this.L - 230) return true;
     for (const f of this.features) if (d > f.d - f.pre - 10 && d < f.d + f.post) return true;
@@ -1003,6 +1134,76 @@ export class Course {
     for (const [d, R] of [[0, ARCH_START_R], [this.L, ARCH_FINISH_R]]) {
       for (const side of [-1, 1]) this.addObstacle(this.cx(d) + side * R, -d, 1.5, 'rock');
     }
+    this.bakeContactShade();
+  }
+
+  // 树干、石头脚下的雪压暗一圈（偏蓝），烘进地形顶点色：没有实时阴影的低画质里，树和石头也像是扎在雪里，
+  // 不是摆在一张白纸上；有阴影时也补上阴影照不到的那种“贴地的暗”。
+  // 位置取自障碍表（雪道附近、人碰得到的树和石头都在里面，远处林子里的树看不清，不用管），不碰摆放的代码
+  bakeContactShade() {
+    const attr = this.terrainCol;
+    const g = this.grid;
+    if (!attr || !g) return;
+    const col = attr.array;
+    const { rowD, cols, pos } = g;
+    const occ = new Float32Array(rowD.length * cols);
+    let hit = false;
+    for (const arr of this.obstacles.values()) {
+      for (const o of arr) {
+        let r0, R, k;
+        if (o.kind === 'tree') {
+          // 树的碰撞圆是 0.5·缩放 + 0.15；最下面一层树冠半径约 2.7·缩放，压暗的范围比树冠略小
+          const s = Math.max(0.5, (o.r - 0.15) / 0.5);
+          r0 = 0.25;
+          R = 2.3 * s;
+          k = 0.34;
+        } else if (o.kind === 'rock') {
+          // 石头模型比碰撞圆大一圈，从模型边缘往外再暗出去一米多
+          r0 = o.r * 0.9;
+          R = o.r * 1.45 + 1.2;
+          k = 0.4;
+        } else continue;
+        const d = -o.z;
+        let lo = 0;
+        let hi = rowD.length;
+        while (lo < hi) {
+          const m = (lo + hi) >> 1;
+          if (rowD[m] < d - R) lo = m + 1;
+          else hi = m;
+        }
+        for (let r = lo; r < rowD.length && rowD[r] <= d + R; r++) {
+          const dz = rowD[r] - d;
+          const base = r * cols;
+          let a = 0;
+          let b = cols;
+          while (a < b) {
+            const m = (a + b) >> 1;
+            if (pos[(base + m) * 3] < o.x - R) a = m + 1;
+            else b = m;
+          }
+          for (let j = a; j < cols; j++) {
+            const dx = pos[(base + j) * 3] - o.x;
+            if (dx > R) break;
+            const dist = Math.sqrt(dx * dx + dz * dz);
+            if (dist >= R) continue;
+            const v = k * (1 - smooth(r0, R, dist));
+            const i = base + j;
+            // 两团暗挨在一起时叠起来，但不会叠成一块黑
+            occ[i] = 1 - (1 - occ[i]) * (1 - v);
+            hit = true;
+          }
+        }
+      }
+    }
+    if (!hit) return;
+    for (let i = 0; i < occ.length; i++) {
+      const v = Math.min(occ[i], 0.5);
+      if (!v) continue;
+      col[i * 3] *= 1 - v;
+      col[i * 3 + 1] *= 1 - v * 0.82;
+      col[i * 3 + 2] *= 1 - v * 0.45;
+    }
+    attr.needsUpdate = true;
   }
 
   // 地形网格每一行所在的 d。跳台口是个尖、断崖是陡坎，按 ROW_STEP 均匀取行会把它们削平，
@@ -1191,17 +1392,31 @@ export class Course {
       col[i * 3 + 1] = tmp.g * shade;
       col[i * 3 + 2] = tmp.b;
     }
+    // 地形起伏烘进顶点色：比周围鼓出来的地方（跳台口、雪包、路肩）亮一点，凹下去的地方（沟底、坑、跳台落地区）暗一点、偏蓝。
+    // 阴天、夜里和低画质没有影子，光又平，坡上的起伏全靠这一点明暗看出来；晴天太阳本身的明暗大得多，这点差别几乎看不出
+    const relief = terrainRelief(pos, rowD, cols);
+    const rk = theme.relief ?? 1;
+    for (let i = 0; i < rows * cols; i++) {
+      const c = clamp(relief[i] * 0.16 * rk, -0.09, 0.05);
+      col[i * 3] *= 1 + c * (c < 0 ? 1.25 : 1);
+      col[i * 3 + 1] *= 1 + c * (c < 0 ? 1.1 : 1);
+      col[i * 3 + 2] *= 1 + c * (c < 0 ? 0.6 : 1);
+    }
     const colAttr = new THREE.BufferAttribute(col, 3);
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // 树、石头脚下的一圈暗也烘在这份顶点色里（等摆完树和石头再烘，见 bakeContactShade）
+    this.terrainCol = colAttr;
+    // dithering：雾、雪面反光这些大片平滑的渐变在手机 8 位屏上会出现一圈圈色带，加一点看不出的噪点打散
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, dithering: true });
     const snowAttr = new THREE.BufferAttribute(snowSurface, 4);
     // 沟纹跟着雪道中线走，远处随像素覆盖面积淡出，避免高速时闪烁。
     mat.extensions = { derivatives: true };
+    // 另外几样（见 look.js 的 snowFragment）：几十米一片的雪面明暗冷暖起伏；白雪上的光按主题压一压；
+    // 迎着太阳时远处雪面的反光；镜头附近的雪粒迎光闪烁。沟纹和起伏记在 snowMul 里，色调映射之后才乘上去
     mat.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, SNOW_UNIFORMS);
       shader.vertexShader = 'attribute vec4 snowSurface; varying vec4 vSnowSurface;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnowSurface = snowSurface;');
-      shader.fragmentShader = 'varying vec4 vSnowSurface;\n' +
-        shader.fragmentShader.replace('#include <color_fragment>', `
-          #include <color_fragment>
+      shader.fragmentShader = snowFragment(shader.fragmentShader, `
           float grooves = vSnowSurface.x / 0.34;
           float lanes = cos(vSnowSurface.x * 1.6) * 0.028;
           float drift = vSnowSurface.x * 1.1 + sin(vSnowSurface.y * 0.20) * 1.9;
@@ -1211,11 +1426,13 @@ export class Course {
             rib = cos(grooves * 6.2831853) * (1.0 - smoothstep(0.17, 0.53, fwidth(grooves)));
             ripples = sin(drift) * (1.0 - smoothstep(0.9, 2.6, fwidth(drift))) * 0.042;
           #endif
-          diffuseColor.rgb *= 1.0 + vSnowSurface.z * (rib * 0.115 + lanes) + vSnowSurface.w * ripples;
+          // 沟纹现在乘在色调映射之后，亮雪上不再被压扁，幅度比原来（0.115）收一点，近看才不会一道道太硬
+          snowMul *= 1.0 + vSnowSurface.z * (rib * 0.085 + lanes) + vSnowSurface.w * ripples;
         `);
     };
     // 沿下坡方向切成若干段：各段共用同一份顶点数据，只是索引不同，各自带包围球，镜头外（主要是身后）的段不画
     this.terrainChunks = [];
+    this.terrainLod = [];
     const strip = (cols - 1) * 6;
     const box = new THREE.Box3();
     const p = new THREE.Vector3();
@@ -1234,6 +1451,12 @@ export class Course {
       mesh.receiveShadow = true;
       this.terrainChunks.push(mesh);
       this.group.add(mesh);
+      // 同一段的简化版：共用顶点数据，只换一份索引，离镜头远了 updateScatter 把 mesh.geometry 换成它
+      const lo = new THREE.BufferGeometry();
+      for (const name in geo.attributes) lo.setAttribute(name, geo.attributes[name]);
+      lo.setIndex(new THREE.BufferAttribute(terrainLodIndex(r0, r1, cols, NO, NF), 1));
+      lo.boundingSphere = geo.boundingSphere;
+      this.terrainLod.push({ mesh, full: geo, lo, d0: rowD[r0], d1: rowD[r1], far: false });
     }
     // surfaceY() 用的网格数据
     this.grid = { rowD, cols, pos };
@@ -1249,7 +1472,7 @@ export class Course {
     const rockMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     const chunkCount = Math.ceil((this.L + 420) / CHUNK) + 1;
     const lists = [];
-    for (let i = 0; i < chunkCount; i++) lists.push({ trees: [[], []], rocks: [[], [], []], cliffs: [[], [], []] });
+    for (let i = 0; i < chunkCount; i++) lists.push({ trees: [[], []], rocks: [], cliffs: [] });
     const chunkOf = (d) => clamp(Math.floor((d + 120) / CHUNK), 0, chunkCount - 1);
     const m = new THREE.Matrix4();
     const qt = new THREE.Quaternion();
@@ -1275,7 +1498,10 @@ export class Course {
       v.set(x, this.surfaceY(x, z) - 0.25, z);
       s.set(scale, sy, scale);
       m.compose(v, qt, s);
-      lists[chunkOf(-z)].trees[variant].push(m.clone());
+      // 记下落在这一段的哪一格（沿下坡 100 米一格 × 雪道左右两边）
+      const ci = chunkOf(-z);
+      const cell = clamp(Math.floor((-z + 120) / TREE_CELL) - ci * TREE_CELLS, 0, TREE_CELLS - 1);
+      lists[ci].trees[variant].push({ m: m.clone(), sub: cell * 2 + (x < this.cx(-z) ? 0 : 1) });
       if (collide) this.addObstacle(x, z, 0.5 * scale + 0.15, 'tree');
     };
     // 以 (x,d) 为圆心、半径 R 的范围里有没有雪道（主路或近道）。雪道是长条，只要查圆心和圆周
@@ -1317,7 +1543,10 @@ export class Course {
       v.set(x, Math.min(gy - sy * 0.3, low + sy * 0.3), z);
       s.set(sx, sy, sz);
       m.compose(v, qt, s);
-      lists[chunkOf(-z)][cliff ? 'cliffs' : 'rocks'][Math.floor(rng() * 3)].push(m.clone());
+      // 随机数照样取（后面的障碍、树的位置都跟着这串随机数走，固定赛道不能变），但同一段同一类石头共用一种形状：
+      // 每块本来就各自随机转向、三个方向各自缩放，看着还是各不相同，一段的石头从 6 次绘制变 2 次
+      rng();
+      lists[chunkOf(-z)][cliff ? 'cliffs' : 'rocks'].push(m.clone());
       // 道内的石头人会贴着绕，碰撞圆要和模型差不多大；路外的大石头保持偏小，免得在看着没东西的地方被挡住
       if (collide) this.addObstacle(x, z, Math.max(sx, sz) * (cliff || wall ? 0.8 : 0.95), 'rock');
     };
@@ -1415,57 +1644,113 @@ export class Course {
     }
     this.buildSigns();
 
+    // 每段树：低模整段一份（整段都在远处时一次画完）；再按格（100 米 × 左右两边）各建一份精模和一份低模——
+    // 这段有格子在近处时，近的格画精模、其余格画低模，同一棵树不会精模低模叠在一起画。
+    // 精模投影、低模不投影：阴影相机只框着镜头前后一百来米，用格子切开以后框外的格整格跳过。
+    // 实例矩阵就是世界坐标，网格本身不动（不用每帧重算矩阵）
+    const instanced = (geo, mat, mats) => {
+      const im = new THREE.InstancedMesh(geo, mat, mats.length);
+      for (let k = 0; k < mats.length; k++) im.setMatrixAt(k, mats[k]);
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      im.matrixAutoUpdate = false;
+      return im;
+    };
+    const grow = (s, im) => (s ? s.union(im.boundingSphere) : im.boundingSphere.clone());
+    this.scatter = [];
     for (let i = 0; i < chunkCount; i++) {
       const L = lists[i];
+      const group = new THREE.Group();
+      group.matrixAutoUpdate = false;
+      const chunk = { group, sphere: null, lo: [], cells: [] };
+      for (let c = 0; c < TREE_CELLS * 2; c++) chunk.cells.push({ hi: [], lo: [], sphere: null, near: false, on: false });
       for (let t = 0; t < 2; t++) {
         const arr = L.trees[t];
         if (!arr.length) continue;
-        const make = (geo) => {
-          const im = new THREE.InstancedMesh(geo, treeMat, arr.length);
-          for (let k = 0; k < arr.length; k++) im.setMatrixAt(k, arr[k]);
-          im.instanceMatrix.needsUpdate = true;
-          im.computeBoundingSphere();
-          return im;
-        };
-        // 近处用精模；整段树都在 TREE_LOD_NEAR 以外时换低模（那么远也用不着投影）
-        const hi = make(treeGeos[t]);
-        hi.castShadow = true;
-        const lo = make(treeLoGeos[t]);
-        lo.userData.lowDetail = true;
-        // LOD 按自身位置算距离：把它放到这段树的中心，子物体反向挪回去，实例矩阵仍是世界坐标
-        const center = hi.boundingSphere.center;
-        const lod = new THREE.LOD();
-        lod.position.copy(center);
-        hi.position.copy(center).negate();
-        lo.position.copy(center).negate();
-        lod.addLevel(hi, 0);
-        lod.addLevel(lo, hi.boundingSphere.radius + TREE_LOD_NEAR, 0.05);
-        this.group.add(lod);
-      }
-      for (const kind of ['rocks', 'cliffs']) {
-        for (let t = 0; t < 3; t++) {
-          const arr = L[kind][t];
-          if (!arr.length) continue;
-          const im = new THREE.InstancedMesh(rockGeos[t], rockMat, arr.length);
-          for (let k = 0; k < arr.length; k++) im.setMatrixAt(k, arr[k]);
-          im.castShadow = kind === 'rocks';
-          im.receiveShadow = true;
-          im.instanceMatrix.needsUpdate = true;
-          im.computeBoundingSphere();
-          this.group.add(im);
+        const lo = instanced(treeLoGeos[t], treeMat, arr.map((e) => e.m));
+        chunk.lo.push(lo);
+        group.add(lo);
+        chunk.sphere = grow(chunk.sphere, lo);
+        for (let c = 0; c < chunk.cells.length; c++) {
+          const mats = arr.filter((e) => e.sub === c).map((e) => e.m);
+          if (!mats.length) continue;
+          const cell = chunk.cells[c];
+          const hi = instanced(treeGeos[t], treeMat, mats);
+          hi.castShadow = true;
+          hi.visible = false;
+          const lc = instanced(treeLoGeos[t], treeMat, mats);
+          lc.visible = false;
+          cell.hi.push(hi);
+          cell.lo.push(lc);
+          group.add(hi, lc);
+          cell.sphere = grow(cell.sphere, hi);
         }
+      }
+      chunk.cells = chunk.cells.filter((c) => c.sphere);
+      // 石头：同一段同一类共用一种形状（三种按段轮流），见 addRock
+      for (const kind of ['rocks', 'cliffs']) {
+        const arr = L[kind];
+        if (!arr.length) continue;
+        const im = instanced(rockGeos[(i + (kind === 'cliffs' ? 1 : 0)) % 3], rockMat, arr);
+        im.castShadow = kind === 'rocks';
+        im.receiveShadow = true;
+        group.add(im);
+        chunk.sphere = grow(chunk.sphere, im);
+      }
+      if (!chunk.sphere) continue;
+      this.group.add(group);
+      this.scatter.push(chunk);
+    }
+  }
+
+  // 每次画之前按镜头位置挑：哪些段整段不画（超过档位的 scatterFar，或者整段都在雾的尽头以外、本来就看不见）、
+  // 哪些格用精模、哪些用低模。cam：镜头位置；spec：当前画质档位（quality.js）。
+  // sticky：主镜头用，带缓冲、记住每格的远近；现场小窗口的镜头只是临时算一遍，不动记下来的状态。
+  // 地形段也在这里挑：沿赛道方向离镜头超过档位的 terrainLod，换成简化网格（同样带缓冲）
+  updateScatter(cam, spec, sticky = true) {
+    const lodD = spec.terrainLod ?? Infinity;
+    const camD = -cam.z;
+    for (const t of this.terrainLod || []) {
+      const dist = Math.max(0, t.d0 - camD, camD - t.d1);
+      const lo = dist > lodD || (sticky && t.far && dist > lodD - LOD_HOLD);
+      if (sticky) t.far = lo;
+      const geo = lo ? t.lo : t.full;
+      if (t.mesh.geometry !== geo) t.mesh.geometry = geo;
+    }
+    if (!this.scatter) return;
+    const far = Math.min(spec.scatterFar ?? Infinity, (this.theme.fogFar || Infinity) + 50);
+    const nearIn = spec.treeNear ?? 300;
+    for (const ch of this.scatter) {
+      const s = ch.sphere;
+      if (cam.distanceTo(s.center) - s.radius > far) {
+        ch.group.visible = false;
+        continue;
+      }
+      ch.group.visible = true;
+      let any = false;
+      for (const c of ch.cells) {
+        c.dist = cam.distanceTo(c.sphere.center) - c.sphere.radius;
+        c.on = c.dist < nearIn || (sticky && c.near && c.dist < nearIn + LOD_HOLD);
+        if (sticky) c.near = c.on;
+        if (c.on) any = true;
+      }
+      for (const lo of ch.lo) lo.visible = !any;
+      for (const c of ch.cells) {
+        for (const m of c.hi) m.visible = any && c.on;
+        for (const m of c.lo) m.visible = any && !c.on && c.dist < far;
       }
     }
   }
 
   // 各种坡地的旗子
   buildSigns() {
+    const flags = new THREE.Group();
     const flag = (x, d, color, h = 5) => {
       const g = new THREE.Group();
       g.add(mesh('cyl', 0xdfe3ea, 0.07, h, 0.07, 0, h / 2, 0));
       g.add(mesh('box', color, 1.5, 0.9, 0.05, 0.8, h - 0.55, 0));
       g.position.set(x, this.surfaceY(x, -d) - 0.2, -d);
-      this.group.add(g);
+      flags.add(g);
     };
     for (const j of this.jumps) {
       const w = this.halfWidth(j.d) * (j.big ? 0.72 : 0.62);
@@ -1486,6 +1771,10 @@ export class Course {
       flag(c - w, r.d + 4, 0x8dff6a, 4.5);
       flag(c + w, r.d + 4, 0x8dff6a, 4.5);
     }
+    // 全场几十面旗、每面两块：插完以后合成一份顶点色网格（一共才几千个三角形），几十次绘制变一次，
+    // 阴影那一遍也一样。材质给赛道自己新建一份——Course.dispose 会把组里的材质全释放，不能用角色共用的那份
+    compactRig(flags, new Set(), (color, opts) => new THREE.MeshLambertMaterial({ color, ...opts }));
+    this.group.add(flags);
   }
 
   buildPeaks() {
@@ -1579,13 +1868,18 @@ export class Course {
   dispose() {
     const geos = new Set();
     const mats = new Set();
+    // 借来的共享材质 / 几何体（skier.js 的 lam、GEO：起点站台、拱门都用了）不归赛道，不能释放
+    const own = (x) => !SHARED.has(x);
     this.group.traverse((o) => {
-      if (o.geometry) geos.add(o.geometry);
+      if (o.geometry && own(o.geometry)) geos.add(o.geometry);
       if (o.material) {
-        if (Array.isArray(o.material)) o.material.forEach((mm) => mats.add(mm));
-        else mats.add(o.material);
+        for (const mm of [].concat(o.material)) if (own(mm)) mats.add(mm);
       }
+      // 实例矩阵的显存要靠 InstancedMesh 自己的 dispose 释放
+      if (o.isInstancedMesh) o.dispose();
     });
+    // 地形段的精细 / 简化两份几何体只有一份挂在网格上，另一份也要释放
+    for (const t of this.terrainLod || []) geos.add(t.full).add(t.lo);
     geos.forEach((g) => g.dispose());
     mats.forEach((mm) => {
       if (mm.map) mm.map.dispose();

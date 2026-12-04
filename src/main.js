@@ -10,10 +10,10 @@ import { Hazards, NO_HAZARDS } from './hazards.js';
 import { GhostRecorder, GhostRunner, loadGhost, saveGhost } from './ghost.js';
 import { Course } from './course.js';
 import { Racer } from './racer.js';
-import { Skier } from './skier.js';
-import { FX, Snowfall, COL } from './fx.js';
+import { Skier, standInWarmMesh } from './skier.js';
+import { FX, Snowfall, COL, Trail } from './fx.js';
 import { Sfx } from './audio.js';
-import { Items, Weapons, Deer } from './weapons.js';
+import { Items, Weapons, Deer, weaponWarmMeshes } from './weapons.js';
 import { buildArch, buildChairlift, glowTexture, canvasTex } from './props.js';
 import { Showroom, STAGE_TOP } from './showroom.js';
 import { esc } from './ui/common.js';
@@ -22,6 +22,8 @@ import { Emotes } from './emotes.js';
 import { Replay } from './replay.js';
 import { Net } from './net.js';
 import { Departure } from './departure.js';
+import { applyToneMapping, BlobShadows, SNOW_UNIFORMS, setLobbyRim } from './look.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, damp, smooth, wrapAngle, fmtTime } from './util.js';
 
 const LS_RULES = 'huaxue_rules_v1';
@@ -50,9 +52,25 @@ const _v2 = new THREE.Vector3();
 const _skyHold = new THREE.Vector3();
 const _sunPos = new THREE.Vector3();
 const _sunTgt = new THREE.Vector3();
+const _shC = new THREE.Vector3();
+const _shF = new THREE.Vector3();
+const _shX = new THREE.Vector3();
+const _shY = new THREE.Vector3();
+const _UP = new THREE.Vector3(0, 1, 0);
+// 阴影框的中心往镜头前方挪这么多米：镜头只看前面，框的身后那一半基本是浪费，挪过去远处的影子也不会突然冒出来
+const SHADOW_LEAD = 38;
 const _buf = new THREE.Vector2();
 // 对方在主画面里且不超过这个距离（米），就当作玩家自己看得到，不弹现场画面
 const IMPACT_VIEW_DIST = 70;
+// 现场小窗口：被打中的人离主画面阴影框边至少这么远，就直接借主画面的阴影贴图（见 renderImpact）
+const IMPACT_SHADOW_PAD = 25;
+// 远处的人换替身的缓冲（米），见 prepView
+const STAND_IN_HOLD = 4;
+// 阴影那一遍里，材质是哪一面，深度着色器就画哪一面（three 的默认对应：正面材质画背面，反面画正面，双面还是双面）
+const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+// 预编译阴影深度着色器用的材质（按面各一个，常驻：材质释放了，编好的着色器程序也会跟着删掉）和一个空壳几何体
+const warmDepth = new Map();
+let warmGeo = null;
 // 大厅镜头要框住的范围（米）：整台缆车的宽度、从雪板到帽顶的高度，都留了点边
 const LIFT_W = 10.6;
 const LIFT_H = 4.8;
@@ -61,7 +79,18 @@ const SHOW_W = 6.2;
 const SHOW_H = 4.3;
 // 展厅里固定的打光方向（从镜头右上方照向角色），不跟赛道主题走
 const SHOW_SUN = new THREE.Vector3(0.45, 0.8, 0.6).normalize();
+// 大厅里缆车上的人背后那道逆光有多亮（颜色取主题的阳光色），见 look.js 的 setLobbyRim
+const LOBBY_RIM_K = 2.4;
 const NO_ITEMS = { nearestAhead: () => null, update() {}, take() {}, dispose() {} };
+const SEATED = {}; // 缆车上坐着的人不看动作参数（见 Skier.update），每帧传同一个空对象
+// 名次排序：淘汰赛出局的排在最后，越晚出局名次越靠前；冲线的按用时；其余按滑了多远
+function byPlace(a, b) {
+  if (a.out || b.out) return a.out && b.out ? b.outAt - a.outAt : a.out ? 1 : -1;
+  if (a.finished && b.finished) return a.finishTime - b.finishTime;
+  if (a.finished) return -1;
+  if (b.finished) return 1;
+  return b.d - a.d;
+}
 // 起步喷：喊“冲”之前这么多秒内按下 W 是完美起步；“冲”之后这么多秒内才按下是普通起步
 const START_PERFECT = 0.3;
 const START_LATE = 0.25;
@@ -220,7 +249,16 @@ export class Game {
     resize();
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // 色调映射：只压快要过曝的高光（阳光下的雪），中低亮度的卡通配色原样不变，见 look.js
+    applyToneMapping(renderer);
     this.scene = new THREE.Scene();
+    // 大厅的逆光（look.js 的 setLobbyRim）是所有材质共用的一个值，只在画主场景的这一下打开、画完马上关掉：
+    // 车库缩略图、领奖台、微信的模型预览这些画面可能在两帧之间拍，不能沾上它（缩略图拍一次会一直用）
+    this.lobbyRimOn = false;
+    this.scene.onBeforeRender = () => {
+      if (this.lobbyRimOn) setLobbyRim(this.theme.sunColor, LOBBY_RIM_K);
+    };
+    this.scene.onAfterRender = () => setLobbyRim(0, 0);
     this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.3, 5000);
     this.camera.position.set(0, 20, 40);
     this.impactCam = new THREE.PerspectiveCamera(50, 1.6, 0.3, 4000);
@@ -236,6 +274,8 @@ export class Game {
     sun.shadow.normalBias = 0.6;
     this.scene.add(sun, sun.target);
     this.sunDir = new THREE.Vector3(0.5, 0.6, 0.3).normalize();
+    // 没有实时阴影时（低画质 / 设置里关了）脚下贴的软影子，所有人一次画完
+    this.blobs = new BlobShadows(this.scene);
     window.addEventListener('resize', () => {
       resize();
       this.quality.fit();
@@ -254,16 +294,27 @@ export class Game {
       uniforms: {
         top: { value: new THREE.Color() },
         hor: { value: new THREE.Color() },
+        haze: { value: new THREE.Color() },
+        glow: { value: new THREE.Color() },
+        glowK: { value: 1 },
         sunCol: { value: new THREE.Color() },
         sunDir: { value: new THREE.Vector3(0, 1, 0) },
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunCol; uniform vec3 sunDir; varying vec3 vDir;
+      // 1. 太阳那一边的低空更亮、带一点阳光的颜色（大气把阳光散开），黄昏迎着太阳一片金黄；
+      //    glowK 按主题缩放这一圈光（黄昏太阳就在正前方的地平线上，给满了会把远山和地平线整片冲白）；
+      // 2. 地平线上一层薄雾，颜色就是场景的雾色：远处雾化的山和天空接得上，不留一道亮缝；
+      // 3. 抖动：大片平滑渐变在手机 8 位屏上会出现一圈圈色带，加一点看不出来的噪点打散
+      fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 haze; uniform vec3 glow; uniform float glowK; uniform vec3 sunCol; uniform vec3 sunDir; varying vec3 vDir;
         void main(){ vec3 d = normalize(vDir); float t = pow(clamp(d.y*1.2+0.03,0.0,1.0),0.6);
           vec3 c = mix(hor, top, t); float s = max(dot(d, sunDir),0.0);
-          c += sunCol*(pow(s,10.0)*0.22 + pow(s,90.0)*0.35);
+          c = mix(c, glow, pow(s,4.0) * (1.0 - t) * 0.3 * glowK);
+          c = mix(haze, c, smoothstep(-0.02, 0.16, d.y));
+          c += sunCol*(pow(s,10.0)*0.22*glowK + pow(s,90.0)*0.35);
           gl_FragColor = vec4(c,1.0);
           #include <colorspace_fragment>
+          vec3 p3 = fract(vec3(gl_FragCoord.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33);
+          gl_FragColor.rgb += (fract((p3.x + p3.y) * p3.z) - 0.5) / 255.0;
         }`,
     });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 14), this.skyMat);
@@ -275,26 +326,52 @@ export class Game {
     this.sunSprite.scale.setScalar(900);
     g.add(this.sunSprite);
 
-    // 云
-    this.cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, fog: false });
-    const blob = new THREE.IcosahedronGeometry(1, 1);
-    this.clouds = new THREE.Group();
+    // 云：16 朵，每朵 4~6 个扁球。原来每个球一个网格（八十来次绘制），而且是硬边的纯色球，看着像塑料。
+    // 现在整片天的云合成一份网格（一次绘制），球面平滑着色，顶点色上亮下暗（顶上迎着天光、底下发灰偏蓝），
+    // 一朵里靠下的球再暗一点，像积云的底；云不要轮廓光（LOOK_NO_RIM），不然边上一圈发亮更像塑料
+    this.cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, fog: false });
+    this.cloudMat.defines = { LOOK_NO_RIM: '' };
+    // 二十面体细分两次够圆；去掉 uv 后把重合的顶点并起来，顶点数从 540 降到 92（整片云约 7 千个顶点）
+    const ico = new THREE.IcosahedronGeometry(1, 2);
+    ico.deleteAttribute('uv');
+    const blob = mergeVertices(ico);
+    ico.dispose();
+    const parts = [];
+    const cm = new THREE.Matrix4();
+    const bm = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const v = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+    const cy = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < 16; i++) {
-      const c = new THREE.Group();
       const n = 4 + Math.floor(Math.random() * 3);
-      for (let k = 0; k < n; k++) {
-        const m = new THREE.Mesh(blob, this.cloudMat);
-        const s = 60 + Math.random() * 70;
-        m.scale.set(s * 1.5, s * 0.75, s);
-        m.position.set((k - n / 2) * 85 + Math.random() * 30, Math.random() * 28, Math.random() * 50);
-        c.add(m);
-      }
       const a = (i / 16) * Math.PI * 2 + Math.random() * 0.3;
       const r = 1500 + Math.random() * 700;
-      c.position.set(Math.cos(a) * r, 330 + Math.random() * 420, Math.sin(a) * r);
-      c.rotation.y = -a + Math.PI / 2;
-      this.clouds.add(c);
+      cm.compose(v.set(Math.cos(a) * r, 330 + Math.random() * 420, Math.sin(a) * r), q.setFromAxisAngle(cy, -a + Math.PI / 2), sc.set(1, 1, 1));
+      for (let k = 0; k < n; k++) {
+        const s = 60 + Math.random() * 70;
+        const lift = Math.random() * 28;
+        bm.compose(v.set((k - n / 2) * 85 + Math.random() * 30, lift, Math.random() * 50), q.identity(), sc.set(s * 1.5, s * 0.75, s));
+        const geo = blob.clone().applyMatrix4(bm.premultiply(cm));
+        // 球自己的上下（-1~1）决定亮暗；整个球的高低再给一点（低的球整体暗一点）
+        const p = blob.attributes.position;
+        const col = new Float32Array(p.count * 3);
+        const base = 0.9 + 0.1 * (lift / 28);
+        for (let j = 0; j < p.count; j++) {
+          const t = smooth(-0.85, 0.75, p.getY(j));
+          const kk = base * (0.68 + 0.32 * t);
+          col[j * 3] = kk * (0.9 + 0.1 * t);
+          col[j * 3 + 1] = kk * (0.93 + 0.07 * t);
+          col[j * 3 + 2] = kk;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        parts.push(geo);
+      }
     }
+    this.clouds = new THREE.Mesh(mergeGeometries(parts), this.cloudMat);
+    parts.forEach((p) => p.dispose());
+    blob.dispose();
+    this.clouds.frustumCulled = false;
     g.add(this.clouds);
 
     // 极光
@@ -396,7 +473,11 @@ export class Game {
     this.renderer.setClearColor(theme.fog);
     this.skyMat.uniforms.top.value.set(theme.skyTop);
     this.skyMat.uniforms.hor.value.set(theme.skyHor);
+    this.skyMat.uniforms.haze.value.set(theme.fog);
+    this.skyMat.uniforms.glow.value.set(theme.sunColor);
     this.skyMat.uniforms.sunCol.value.set(theme.sunDisc);
+    this.renderer.toneMappingExposure = theme.exposure || 1;
+    this.blobs.setTint(theme.hemiSky);
     this.sunDir.set(...theme.sunDir).normalize();
     this.skyMat.uniforms.sunDir.value.copy(this.sunDir);
     this.hemi.color.set(theme.hemiSky);
@@ -406,12 +487,21 @@ export class Game {
     this.sun.intensity = theme.sunInt;
     this.sunSprite.position.copy(this.sunDir).multiplyScalar(2700);
     this.sunSprite.material.color.set(theme.sunDisc);
-    this.sunSprite.scale.setScalar(theme.stars ? 420 : 900);
+    this.sunSprite.scale.setScalar(theme.sunSize ?? (theme.stars ? 420 : 900));
+    this.skyMat.uniforms.glowK.value = theme.skyGlow ?? 1;
+    // 地上白雪的光、远处雪面的反光按主题来（见 config.js、look.js）
+    SNOW_UNIFORMS.snowLight.value.set(theme.snowSun ?? 1, theme.snowSky ?? 1);
+    SNOW_UNIFORMS.snowSheen.value = theme.sheen ?? 0.08;
+    // 云的亮暗主要靠受光和顶点色（上亮下暗），自发光只托个底，不然整朵云一样亮、看不出体积
     this.cloudMat.color.set(theme.cloud);
-    this.cloudMat.emissive.set(theme.cloud).multiplyScalar(theme.stars ? 0.25 : 0.42);
+    this.cloudMat.emissive.set(theme.cloud).multiplyScalar(theme.cloudGlow ?? (theme.stars ? 0.2 : 0.24));
     this.aurora.visible = !!theme.aurora;
     this.stars.visible = !!theme.stars;
-    this.trailColor = theme.stars ? 0x1c2f66 : 0x5f86d6;
+    // 雪痕是不受光的半透明条带：颜色取“阴影里的雪”（天光 × 雪色 × 雪面的天光倍数），看着像压下去的一道浅沟，
+    // 不再是一条抢眼的彩线；外观里买的彩色雪痕也往这个颜色靠一点（见 fx.js 的 Trail）
+    const tint = Trail.tint.set(theme.hemiSky).multiply(new THREE.Color(theme.snow));
+    tint.multiplyScalar((1.5 * theme.hemiInt * (theme.snowSky ?? 1)) / Math.PI);
+    this.trailColor = tint.getHex();
   }
 
   buildWorld() {
@@ -472,6 +562,9 @@ export class Game {
 
   // ---------- 大厅 ----------
   buildLobby(looks = null, withCable = true) {
+    // 换装、改规则都会整排重建：造型没变的人直接搬到新缆车上，不用重新拼模型、合并零件
+    const spare = this.lobby ? this.lobbySkiers : [];
+    this.lobbySkiers = [];
     this.disposeLobby();
     const c = this.course;
     const g = (this.lobby = new THREE.Group());
@@ -495,12 +588,22 @@ export class Game {
     const slots = [3, 4, 2, 5, 1, 6, 0, 7];
     for (let i = 0; i < n; i++) {
       const look = looks[i];
-      const s = new Skier(look);
-      s.setSeated();
+      const key = JSON.stringify(look);
+      const k = spare.findIndex((o) => o.lookKey === key);
+      let s;
+      if (k >= 0) s = spare.splice(k, 1)[0];
+      else {
+        // 坐着的人只有头和一只手在动，其它零件合成几份网格（一排八个人，绘制次数少一大截）
+        s = new Skier(look);
+        s.setSeated();
+        s.compact();
+        s.lookKey = key;
+      }
       s.group.position.set((slots[i] - 3.5) * 1.14, -0.3, 0.02);
       g.add(s.group);
       this.lobbySkiers.push(s);
     }
+    for (const s of spare) s.dispose();
     this.scene.add(g);
   }
 
@@ -923,6 +1026,86 @@ export class Game {
       this.departure.update(0);
     } else {
       this.showStartGrid();
+    }
+    this.warmShaders();
+  }
+
+  // 开局把这一局可能用到的着色器先编译好，比赛中不再现编（手机上编一个就要顿几十上百毫秒）：
+  // 1. 平时藏着、第一次用到才建的东西——爆炸穹顶、冲击环、光束、冰刺、粉雪团、各种道具、曳光弹、替身——
+  //    各拿一个临时挂进场景（藏起来的东西 compile 也会编，护盾、冰坨、脚下软影子本来就在场景里）；
+  // 2. 有实时阴影时再按“没有阴影”编一遍：自动画质比赛中掉到低档会关阴影，所有受光照的材质都要换一套着色器。
+  // 只编译、不画，编完把临时的东西摘掉、阴影开关还原
+  warmShaders() {
+    const renderer = this.renderer;
+    if (!renderer.compile) return;
+    const sun = this.sun;
+    const was = sun.castShadow;
+    const shadows = !!this.rules.shadows && this.quality.shadows;
+    const warm = new THREE.Group();
+    for (const m of this.fx.warmMeshes(!!this.course.def?.practice)) warm.add(m);
+    for (const m of weaponWarmMeshes()) warm.add(m);
+    warm.add(standInWarmMesh());
+    // 编译时不看位置；保险起见挪到地底下很远处、缩得很小，万一被画出来也看不见
+    warm.position.set(0, -1e4, 0);
+    warm.scale.setScalar(1e-3);
+    this.scene.add(warm);
+    try {
+      for (const on of shadows ? [true, false] : [false]) {
+        sun.castShadow = on;
+        renderer.compile(this.scene, this.camera);
+        if (on) this.warmShadowDepth();
+      }
+    } catch (e) {
+      console.warn('warmShaders', e);
+    } finally {
+      sun.castShadow = was;
+      warm.removeFromParent();
+    }
+  }
+
+  // 阴影那一遍用的深度着色器 renderer.compile 不管。会投影的物体按“是不是实例化 × 实例颜色 × 画哪一面”各用一种，
+  // 开局阴影框里没有的那种（比如矿道、冰晶隧道的内壁是反面材质）会在比赛中途第一次进框时现编，手机上顿一下。
+  // 这里把场景里（连同上面挂进来的道具模型）实际有的组合各配一个空壳网格，在一张 1×1 的渲染目标上编译：
+  // 阴影贴图也是渲染目标，色调映射、输出色彩空间这些参数才和阴影那一遍一样，编出来的就是同一个程序
+  warmShadowDepth() {
+    const renderer = this.renderer;
+    const kinds = new Map();
+    this.scene.traverse((o) => {
+      if (!o.isMesh || !o.castShadow || o.customDepthMaterial) return;
+      for (const m of [].concat(o.material)) {
+        // 带镂空贴图的会单独派生深度材质，这类物体开局都在，不管它
+        if (!m || !m.visible || (m.alphaTest > 0 && (m.map || m.alphaMap))) continue;
+        const side = m.shadowSide ?? SHADOW_SIDE[m.side];
+        const inst = !!o.isInstancedMesh;
+        const color = inst && !!o.instanceColor;
+        kinds.set(`${inst},${color},${side}`, { inst, color, side });
+      }
+    });
+    warmGeo ??= new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+    const group = new THREE.Group();
+    for (const k of kinds.values()) {
+      let mat = warmDepth.get(k.side);
+      if (!mat) {
+        mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: k.side });
+        warmDepth.set(k.side, mat);
+      }
+      const mesh = k.inst ? new THREE.InstancedMesh(warmGeo, mat, 1) : new THREE.Mesh(warmGeo, mat);
+      if (k.color) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+      group.add(mesh);
+    }
+    const rt = new THREE.WebGLRenderTarget(1, 1);
+    const before = renderer.getRenderTarget();
+    // 阴影那一遍不带场景（没有雾），程序参数里“有没有雾”看的是场景，编译时也先把雾摘掉
+    const fog = this.scene.fog;
+    try {
+      this.scene.fog = null;
+      renderer.setRenderTarget(rt);
+      renderer.compile(group, this.camera, this.scene);
+    } finally {
+      this.scene.fog = fog;
+      renderer.setRenderTarget(before);
+      rt.dispose();
+      for (const o of group.children) if (o.isInstancedMesh) o.dispose();
     }
   }
 
@@ -1588,15 +1771,12 @@ export class Game {
   }
 
   updateOrder() {
-    this.order = this.racers.slice().sort((a, b) => {
-      // 淘汰赛：出局的排在最后，越晚出局名次越靠前
-      if (a.out || b.out) return a.out && b.out ? b.outAt - a.outAt : a.out ? 1 : -1;
-      if (a.finished && b.finished) return a.finishTime - b.finishTime;
-      if (a.finished) return -1;
-      if (b.finished) return 1;
-      return b.d - a.d;
-    });
-    for (let i = 0; i < this.order.length; i++) this.order[i].rank = i + 1;
+    // 名次每帧都要排：复用同一个数组（按 racers 原顺序重新装一遍再排，结果和以前一样），不再每帧复制一份
+    const order = this.order;
+    order.length = 0;
+    for (let i = 0; i < this.racers.length; i++) order.push(this.racers[i]);
+    order.sort(byPlace);
+    for (let i = 0; i < order.length; i++) order[i].rank = i + 1;
   }
 
   // 联机结算：自己冲线后就显示，其他人陆续冲线时名单跟着刷新
@@ -1974,8 +2154,20 @@ export class Game {
     _sunPos.copy(this.sun.position);
     _sunTgt.copy(this.sun.target.position);
     this.sky.position.copy(cam.position);
-    this.focusShadow(r.pos);
-    renderer.shadowMap.needsUpdate = true;
+    // 被打中的人已经在主画面这一帧的阴影框里（离框边至少 IMPACT_SHADOW_PAD 米，小窗口里看得到的影子也都落在框内）：
+    // 直接用主画面刚画好的阴影贴图，不挪框、不再整张重画一遍阴影；不在框里才挪过去重画
+    const sh = this.sun.shadow;
+    const reuse = this.sun.castShadow && !!sh.map && this.inShadowBox(r.pos, IMPACT_SHADOW_PAD);
+    if (reuse) renderer.shadowMap.autoUpdate = false;
+    else this.focusShadow(r.pos, cam);
+    renderer.shadowMap.needsUpdate = !reuse;
+    // 树林远近、远处的人换不换替身，按小窗口的镜头临时挑一遍（主镜头记着的状态画完还原）
+    const list = this.replay.on ? this.replay.puppets : this.racers;
+    for (let i = 0; i < list.length; i++) {
+      const sk = list[i].skier || list[i];
+      sk.keepFar = sk.wantFar;
+    }
+    this.prepView(cam, false);
     renderer.setScissorTest(true);
     renderer.setViewport(rect.x, rect.y, rect.w, rect.h);
     renderer.setScissor(rect.x, rect.y, rect.w, rect.h);
@@ -1983,13 +2175,48 @@ export class Game {
       renderer.render(this.scene, cam);
     } finally {
       this.sky.position.copy(_skyHold);
-      this.sun.position.copy(_sunPos);
-      this.sun.target.position.copy(_sunTgt);
-      this.sun.target.updateMatrixWorld();
+      if (!reuse) {
+        this.sun.position.copy(_sunPos);
+        this.sun.target.position.copy(_sunTgt);
+        this.sun.target.updateMatrixWorld();
+      }
+      renderer.shadowMap.autoUpdate = true;
       renderer.shadowMap.needsUpdate = true;
+      for (let i = 0; i < list.length; i++) {
+        const sk = list[i].skier || list[i];
+        if (sk.standIn) sk.setFar(!!sk.keepFar);
+      }
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, _buf.x, _buf.y);
       renderer.setScissor(0, 0, _buf.x, _buf.y);
+    }
+  }
+
+  // pos 在不在这一帧阴影框里、离框边至少 pad 米（阴影相机的矩阵是这一帧画阴影时算好的）
+  inShadowBox(pos, pad) {
+    const c = this.sun.shadow.camera;
+    _v.copy(pos).applyMatrix4(c.matrixWorldInverse);
+    return _v.x > c.left + pad && _v.x < c.right - pad && _v.y > c.bottom + pad && _v.y < c.top - pad && -_v.z > c.near && -_v.z < c.far;
+  }
+
+  // 每次画主场景之前调用（主镜头一次，现场小窗口一次）：按这台镜头挑树林的远近模型，
+  // 远处的人换成替身（见 Skier.buildStandIn）。sticky：主镜头带缓冲、记住远近状态；小窗口只临时算一遍
+  prepView(cam, sticky = true) {
+    const spec = this.quality.spec;
+    if (this.course) this.course.updateScatter(cam.position, spec, sticky);
+    const list = this.replay.on ? this.replay.puppets : this.racers;
+    const reach = spec.standIn ?? 46;
+    let bake = 1; // 替身一帧最多烤一个，开局八个人的不挤在同一帧
+    for (let i = 0; i < list.length; i++) {
+      const sk = list[i].skier || list[i];
+      if (sk.wantStandIn && bake > 0) {
+        sk.buildStandIn();
+        bake--;
+      }
+      if (!sk.standIn) continue;
+      // 主镜头：超过 reach + 4 米换替身，回到 reach - 4 米以内才换回来，停在分界附近不会来回闪
+      const lim = sticky ? (sk.wantFar ? reach - STAND_IN_HOLD : reach + STAND_IN_HOLD) : reach;
+      sk.setFar(sk.group.position.distanceToSquared(cam.position) > lim * lim);
     }
   }
 
@@ -2276,6 +2503,7 @@ export class Game {
       this.replay.frame(dt);
     }
     const view = this.replay.on ? this.replay.cam : this.camera;
+    this.prepView(view);
     if (this.mini) this.mini.display.drawScene(this.renderer, this.scene, view);
     else this.renderer.render(this.scene, view);
     this.renderImpact();
@@ -2301,6 +2529,12 @@ export class Game {
     this.clouds.rotation.y += dt * 0.004;
     if (this.aurora.visible) this.auroraTex.offset.x += dt * 0.012;
     if (this.snowfall) this.snowfall.update(dt, this.camera.position);
+    SNOW_UNIFORMS.snowSparkle.value = this.quality.spec.sparkle || 0;
+    // 缆车大厅里（展厅不算）给人的轮廓加一道逆光，离开大厅就关掉（真正开关在画主场景的前后，见 initRenderer）
+    this.lobbyRimOn = this.state === 'menu' && !!this.lobby && this.lobby.visible && !(this.showroom && this.showroom.group.visible);
+    // 有实时阴影就不用贴；回放时比赛里的人藏起来了，动的是替身，贴在替身脚下
+    const blobs = !this.sun.castShadow && this.state !== 'menu' && this.state !== 'boot';
+    this.blobs.update(this.racers, this.course, blobs, this.replay.on ? this.replay.puppets : null);
     if (this.state !== 'menu') {
       this.ui.update(dt);
       this.hud?.update(dt);
@@ -2310,11 +2544,31 @@ export class Game {
     this.updateImpact(dt);
   }
 
-  focusShadow(pos) {
-    this.sun.castShadow = !!this.rules.shadows && this.quality.shadows;
-    this.sun.position.copy(pos).addScaledVector(this.sunDir, 240);
-    this.sun.target.position.copy(pos);
-    this.sun.target.updateMatrixWorld();
+  // 阴影框跟着 pos 走。cam：在用哪台镜头看（默认主镜头，回放时是回放镜头），框往它前方挪一段
+  focusShadow(pos, cam) {
+    const sun = this.sun;
+    sun.castShadow = !!this.rules.shadows && this.quality.shadows;
+    const c = _shC.copy(pos);
+    const view = cam || (this.replay?.on ? this.replay.cam : this.camera);
+    if (view) {
+      view.getWorldDirection(_shF);
+      _shF.y = 0;
+      const len = _shF.length();
+      if (len > 0.01) c.addScaledVector(_shF, SHADOW_LEAD / len);
+    }
+    // 阴影贴图的格子钉在世界坐标上（框只按整格挪）：人一直在动，静止的树、石头的影子边缘才不会一闪一闪地爬
+    const sh = sun.shadow;
+    const texel = (sh.camera.right - sh.camera.left) / sh.mapSize.x;
+    _shX.crossVectors(_UP, this.sunDir).normalize();
+    _shY.crossVectors(this.sunDir, _shX);
+    const u = c.dot(_shX);
+    const v = c.dot(_shY);
+    c.addScaledVector(_shX, Math.round(u / texel) * texel - u).addScaledVector(_shY, Math.round(v / texel) * texel - v);
+    // 法线偏移按格子大小给（约 3 格）：够消掉坡面上的条纹，影子又不会离脚太远（原来固定 0.6 米，高画质时脚下的影子会飘开）
+    sh.normalBias = texel * 3;
+    sun.position.copy(c).addScaledVector(this.sunDir, 240);
+    sun.target.position.copy(c);
+    sun.target.updateMatrixWorld();
   }
 
   // 界面占掉了屏幕四周：镜头退到宽 w、高 h（米）的东西刚好放进中间的空地，再平移，让它落在空地正中。
@@ -2367,7 +2621,7 @@ export class Game {
 
   updateLobby(dt) {
     if (this.showroom && this.showroom.group.visible) return this.updateShow(dt);
-    for (const s of this.lobbySkiers) s.update(dt, {});
+    for (const s of this.lobbySkiers) s.update(dt, SEATED);
     const g = this.lobby.position;
     const cam = this.camera;
     const lc = this.frameCam(dt, LIFT_W, LIFT_H, 9, 32);

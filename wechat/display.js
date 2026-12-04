@@ -54,7 +54,9 @@ export class MiniDisplay {
 
   drawScene(renderer, scene, camera) {
     const ratio = renderer.getPixelRatio();
-    if (!this.canCopy || this.sceneRatio >= ratio) {
+    // 3D 分辨率只比屏幕低一点时，先画到一小块再整屏拷贝一遍，比省下的那点像素还费，直接画到屏幕上。
+    // 门槛取 0.92 而不是 0.9：自动画质压分辨率第一步正好是 0.9 倍，要让这一步真的少画像素
+    if (!this.canCopy || this.sceneRatio >= 0.92 * ratio) {
       renderer.render(scene, camera);
       return;
     }

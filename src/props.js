@@ -1,6 +1,32 @@
 // 场景道具模型：终点拱门、起点门、缆车、山羊/鹿、战机、地雷、名字牌
 import * as THREE from 'three';
 import { mesh, limb, lam } from './skier.js';
+import { compactRig } from './gearParts.js';
+
+// 同一种道具 / 动物每次拼出来都一样：第一次拼好以后把不动的零件按关节合并（颜色烘进顶点色），存成模板，
+// 之后每次克隆模板——几何体和材质共用，不用每次重拼，也不会每个实例留一份要释放的几何体。
+// joints(g) 返回会动的节点；模板本身不进场景，合出来的几何体一直留着给克隆用
+const templates = new Map();
+function fromTemplate(key, build, joints) {
+  let t = templates.get(key);
+  if (!t) {
+    const g = build();
+    const js = joints ? joints(g) : [];
+    compactRig(g, new Set(js), lam);
+    // 克隆以后按下标找回这些节点（userData 里存的是对象引用，克隆时会被拷成 JSON，不能留在模板上）
+    const path = (o) => {
+      const p = [];
+      for (; o !== g; o = o.parent) p.unshift(o.parent.children.indexOf(o));
+      return p;
+    };
+    t = { g, paths: js.map(path) };
+    g.userData = {};
+    templates.set(key, t);
+  }
+  const c = t.g.clone();
+  const nodes = t.paths.map((p) => p.reduce((o, i) => o.children[i], c));
+  return { g: c, nodes };
+}
 
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas');
@@ -83,6 +109,9 @@ export function buildArch(text = 'FINISH', color = '#e0263c', R = 10) {
 }
 
 export function buildChairlift(withCable = true) {
+  return fromTemplate('lift' + withCable, () => makeChairlift(withCable)).g;
+}
+function makeChairlift(withCable) {
   const g = new THREE.Group();
   const metal = 0x9aa3ad;
   const W = 9.4;
@@ -109,6 +138,13 @@ export function buildChairlift(withCable = true) {
 
 // 四足动物（山羊 / 鹿）
 export function buildQuadruped(kind) {
+  // 四条腿和头会动，其余合成一份
+  const { g, nodes } = fromTemplate('quad:' + kind, () => makeQuadruped(kind), (q) => [...q.userData.legs, q.userData.head]);
+  g.userData.legs = nodes.slice(0, 4);
+  g.userData.head = nodes[4];
+  return g;
+}
+function makeQuadruped(kind) {
   const g = new THREE.Group();
   const goat = kind === 'goat';
   const body = goat ? 0xf09a3a : 0xc9772e;
@@ -185,6 +221,9 @@ export function animateQuadruped(g, t, speed) {
 }
 
 export function buildJet() {
+  return fromTemplate('jet', makeJet).g;
+}
+function makeJet() {
   const g = new THREE.Group();
   const white = 0xf2f4f7;
   const pink = 0xff5fa2;
@@ -213,9 +252,13 @@ export function buildJet() {
 }
 
 export function buildMine() {
-  const g = new THREE.Group();
-  g.add(mesh('cyl', 0x2c3038, 0.55, 0.22, 0.55, 0, 0.11, 0));
-  g.add(mesh('cyl', 0x444a55, 0.38, 0.1, 0.38, 0, 0.26, 0));
+  const g = fromTemplate('mine', () => {
+    const b = new THREE.Group();
+    b.add(mesh('cyl', 0x2c3038, 0.55, 0.22, 0.55, 0, 0.11, 0));
+    b.add(mesh('cyl', 0x444a55, 0.38, 0.1, 0.38, 0, 0.26, 0));
+    return b;
+  }).g;
+  // 红灯每个实例自己闪、销毁时自己释放，不放进模板
   const light = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
   light.position.y = 0.36;
   g.add(light);
@@ -224,6 +267,9 @@ export function buildMine() {
 }
 
 export function buildDynamite() {
+  return fromTemplate('dynamite', makeDynamite).g;
+}
+function makeDynamite() {
   const g = new THREE.Group();
   for (const x of [-0.11, 0, 0.11]) g.add(mesh('cyl', 0xd8262c, 0.055, 0.42, 0.055, x, 0, 0));
   g.add(mesh('box', 0x2a2d33, 0.36, 0.06, 0.13, 0, 0, 0));
@@ -234,6 +280,9 @@ export function buildDynamite() {
 }
 
 export function buildRocket(color = 0xe8eaee) {
+  return fromTemplate('rocket:' + color, () => makeRocket(color)).g;
+}
+function makeRocket(color) {
   const g = new THREE.Group();
   const b = mesh('cyl', color, 0.13, 0.9, 0.13);
   b.rotation.x = Math.PI / 2;

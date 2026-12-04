@@ -185,13 +185,30 @@ function signMaterial(text, bg, fg) {
   return mat;
 }
 
-// 文字牌：朝向上坡来的选手
+// 文字牌：朝向上坡来的选手。
+// 先按材质（同样的字、同样的颜色）攒着，整组搭完后 flushSigns 把同一种牌合成一个网格：
+// 一路上十几块“❯ ❯”转弯牌原来每块单独画一次，现在合起来只画一次
+const signParts = new Map(); // group → Map(材质 → [摆好位置的牌面])
 function signPlane(group, text, x, y, z, ry, w = 6, bg = '#6b4423', fg = '#fff3d6') {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), signMaterial(text, bg, fg));
-  m.position.set(x, y, z);
-  m.rotation.y = ry;
-  group.add(m);
-  return m;
+  const geo = new THREE.PlaneGeometry(w, w / 4);
+  geo.rotateY(ry);
+  geo.translate(x, y, z);
+  const mat = signMaterial(text, bg, fg);
+  let byMat = signParts.get(group);
+  if (!byMat) signParts.set(group, (byMat = new Map()));
+  if (byMat.has(mat)) byMat.get(mat).push(geo);
+  else byMat.set(mat, [geo]);
+}
+
+function flushSigns(group) {
+  const byMat = signParts.get(group);
+  if (!byMat) return;
+  signParts.delete(group);
+  for (const [mat, geos] of byMat) {
+    const geo = geos.length > 1 ? mergeGeometries(geos) : geos[0];
+    if (geos.length > 1) geos.forEach((g) => g.dispose());
+    group.add(new THREE.Mesh(geo, mat));
+  }
 }
 
 // 路边立牌：两根柱子 + 文字板
@@ -245,6 +262,7 @@ export function buildRouteSigns(course) {
     }
   }
   kit.finish(group);
+  flushSigns(group);
   course.group.add(group);
 }
 
@@ -401,30 +419,47 @@ function lift(course, m, kit, group) {
     }
     return tops[3].y;
   };
+  // 二十几把吊椅原来各是一个网格（主画面、阴影各画二十几次），现在三种椅子各用一个 InstancedMesh，
+  // 每帧只改一下每把椅子的位置矩阵。椅子一直在动，包围球直接取整条缆绳的范围，免得算一次就过时、被错误裁掉
   const chairs = [];
   let k = 0;
   for (const s of [-1, 1]) {
-    for (let p = 6; p < len - 4; p += 13) {
-      const mesh = new THREE.Mesh(chairGeos[k++ % 3], mat);
-      mesh.castShadow = true;
-      mesh.rotation.y = h + (s > 0 ? -Math.PI / 2 : Math.PI / 2);
-      group.add(mesh);
-      chairs.push({ mesh, s, p: s > 0 ? p : p + 6.5 });
-    }
+    for (let p = 6; p < len - 4; p += 13) chairs.push({ g: k++ % 3, slot: 0, s, p: s > 0 ? p : p + 6.5 });
   }
+  const ys = tops.map((t) => t.y);
+  const top = Math.max(...ys);
+  const bottom = Math.min(...ys) - 3.5; // 椅子挂在缆绳下面约三米
+  const mid = toWorld(ox, oz, h, (xs[0] + xs[3]) / 2, 0);
+  const span = new THREE.Sphere(new THREE.Vector3(mid.x, (top + bottom) / 2, mid.z), Math.hypot(len / 2 + 2, 3.5, (top - bottom) / 2));
+  const sets = chairGeos.map((geo, g) => {
+    const list = chairs.filter((ch) => ch.g === g);
+    list.forEach((ch, i) => (ch.slot = i));
+    const im = new THREE.InstancedMesh(geo, mat, list.length);
+    im.castShadow = true;
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.boundingSphere = span.clone();
+    group.add(im);
+    return im;
+  });
+  const turn = [-1, 1].map((s) => new THREE.Quaternion().setFromAxisAngle(UP, h + (s > 0 ? -Math.PI / 2 : Math.PI / 2)));
   const place = (ch) => {
     const lx = xs[0] + ch.p;
     const w = toWorld(ox, oz, h, lx, ch.s * 1.7);
-    ch.mesh.position.set(w.x, yAt(lx), w.z);
+    _m.compose(_p.set(w.x, yAt(lx), w.z), turn[ch.s > 0 ? 1 : 0], _s.set(1, 1, 1));
+    sets[ch.g].setMatrixAt(ch.slot, _m);
   };
-  chairs.forEach(place);
+  const placeAll = () => {
+    chairs.forEach(place);
+    for (const im of sets) im.instanceMatrix.needsUpdate = true;
+  };
+  placeAll();
   course.anims.push((dt) => {
     for (const ch of chairs) {
       ch.p += ch.s * 2.6 * dt;
       if (ch.p > len - 2) ch.p -= len - 4;
       else if (ch.p < 2) ch.p += len - 4;
-      place(ch);
     }
+    placeAll();
   });
 }
 
@@ -650,6 +685,7 @@ export function buildLandmarks(course) {
     else roadSign(course, kit, group, mv.d - 40, -mv.dir, '落石', '#8a5a3a', '#ffffff');
   }
   kit.finish(group);
+  flushSigns(group);
 }
 
 // ---------- 加速带 ----------

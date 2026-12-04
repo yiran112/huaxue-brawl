@@ -3,6 +3,7 @@
 // 被撞翻由各自负责的那台机器判定（Racer.knock 里只处理本机负责的选手）
 import * as THREE from 'three';
 import { clamp, smooth } from './util.js';
+import { compactRig } from './gearParts.js';
 
 const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
@@ -147,6 +148,21 @@ class Snowmobile {
     // 车手
     add(new THREE.BoxGeometry(0.7, 0.8, 0.5), blue, 0, 1.9, 0.45);
     add(new THREE.SphereGeometry(0.32, 8, 6), orange, 0, 2.55, 0.4);
+    // 整台车连车手都是一起动的：普通颜色的零件合成一份顶点色网格，只剩会发光的车灯单独一块（9 次绘制变 2 次，投影也是）。
+    // 新材质归这台车自己，dispose 时一起释放
+    const made = compactRig(g, new Set(), (color, opts) => {
+      const m = new THREE.MeshLambertMaterial({ color, ...opts });
+      this.mats.push(m);
+      return m;
+    });
+    const used = new Set();
+    g.traverse((o) => o.geometry && used.add(o.geometry));
+    this.geos = this.geos.filter((geo) => {
+      if (used.has(geo)) return true;
+      geo.dispose();
+      return false;
+    });
+    this.geos.push(...made);
     this.dummy = g;
     game.scene.add(g);
   }

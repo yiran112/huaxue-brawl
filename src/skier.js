@@ -6,7 +6,12 @@ import { clamp, lerp, damp } from './util.js';
 import { SKINS } from './config.js';
 import { GEAR, GEAR_COLOR, rarityRank } from './gear.js';
 import { GEAR_MODELS, gearKit, bakeGear } from './gearModels.js';
+import { compactRig, bakeStandIn } from './gearParts.js';
 import { outfitKit, buildHat, buildGoggles, buildBack, buildScarf } from './outfitModels.js';
+
+// 全局共用的材质和几何体（lam 的缓存、下面的 GEO）：赛道这种整组一起释放的地方要跳过它们，
+// 不然起点站台、拱门这些借用了共享材质的零件一释放，场上别的东西用的同一份也跟着没了（下一帧又得重新上传、重新编译）
+export const SHARED = new WeakSet();
 
 const matCache = new Map();
 export function lam(color, opts) {
@@ -15,6 +20,7 @@ export function lam(color, opts) {
   if (!m) {
     m = new THREE.MeshLambertMaterial({ color, ...(opts || {}) });
     matCache.set(key, m);
+    SHARED.add(m);
   }
   return m;
 }
@@ -33,9 +39,28 @@ const GEO = {
   chunk: new THREE.IcosahedronGeometry(1, 0),
   shard: new THREE.ConeGeometry(1, 1, 5),
 };
+for (const g of Object.values(GEO)) SHARED.add(g);
 const Y = new THREE.Vector3(0, 1, 0);
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
+
+// 远处替身归并顶点用的格子（模型自身的坐标；人整体放大了 1.22 倍，约合 4 厘米，离镜头三四十米时不到一个像素）
+const STAND_IN_CELL = 0.05;
+// 烤替身时摆的姿势：着地、不转向（再加上半蹲，见 buildStandIn），比赛里最常见的样子
+const BAKE_POSE = { grounded: true, speed: 0, steer: 0 };
+// 替身上自己发光的那一份用的材质（不受光照、颜色在顶点里），全局一份
+let standInGlowMat = null;
+function standInGlow() {
+  if (!standInGlowMat) {
+    standInGlowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+    SHARED.add(standInGlowMat);
+  }
+  return standInGlowMat;
+}
+// 开局预编译着色器用（见 main.js warmShaders）：替身发光那一份的材质，替身是比赛开始后才慢慢烤的
+export function standInWarmMesh() {
+  return new THREE.Mesh(GEO.box, standInGlow());
+}
 
 export function mesh(geo, color, sx = 1, sy = 1, sz = 1, x = 0, y = 0, z = 0, opts) {
   const m = new THREE.Mesh(GEO[geo], lam(color, opts));
@@ -371,6 +396,11 @@ export class Skier {
 
   // 团队赛：背上插一面队旗
   setTeam(color) {
+    // 替身是按原来的样子烤的：换了队旗要重烤（下一次画之前烤，见 main.js prepView）
+    if (this.standIn) {
+      this.dropStandIn();
+      this.wantStandIn = true;
+    }
     if (this.teamFlag) this.teamFlag.removeFromParent();
     if (color === null || color === undefined) {
       this.teamFlag = null;
@@ -429,6 +459,8 @@ export class Skier {
   // s: { tuck, steer, grounded, tumbling, planted, brake, speed, frozen }
   update(dt, s) {
     this.t += dt;
+    this._s = s; // 烤替身时临时换过姿势，烤完按这一帧的参数摆回去
+    this.boosting = !!s.boost;
     if (this.seated) {
       this.head.rotation.y = Math.sin(this.t * 0.7 + this.look.hat) * 0.35;
       this.head.rotation.x = Math.sin(this.t * 0.5 + this.look.hat * 2) * 0.08;
@@ -598,7 +630,123 @@ export class Skier {
     for (const f of fx.flags) f.rotation.y = Math.sin(t * 12) * 0.25 * (0.3 + v);
   }
 
+  // 场上同时有好几个人（比赛、大厅缆车、回放、领奖台）时调用：每个关节下面不会单独动的零件
+  // 合成一两份网格（普通颜色烘进顶点色），一个人从五六十次绘制降到二十次上下，阴影那一遍也跟着少。
+  // 会动、会显隐、会换材质的节点（四肢、雪板、载具、道具、护盾、冰坨、披风、尾焰……）原样保留，动画照旧。
+  // 车库缩略图要把装备、配饰单独摘出来拍，计时赛幽灵要按材质换半透明，这两处不调用
+  // 坐缆车的人要先 setSeated 再调用：坐着时只有头和左手在动（见 update 开头），其它全身一起合掉；
+  // 雪杖只在 setSeated 里藏起来，比赛里一直跟着手走，所以站着的人雪杖并进手臂
+  compact() {
+    if (this.compacted) return this;
+    this.compacted = true;
+    const fx = this.gearFx;
+    const of = this.outfit.fx;
+    const joints = new Set((this.seated ? [this.head, this.arms[0]] : [
+      this.spin, this.inner, this.torso, this.head, this.vehicle, this.shield, this.ice, this.teamFlag,
+      this.propTube, this.propGun, this.propGatling, this.gatBarrels,
+      ...this.legs, ...this.skis, ...this.arms,
+      this.cape, this.scarfTail, ...(this.wings || []), ...(this.jetFlames || []),
+      ...fx.flames, ...fx.spin, ...fx.flags, ...fx.wings.map((w) => w.o),
+      ...of.flames, ...of.spin, ...of.flags, ...of.wings.map((w) => w.o),
+    ]).filter(Boolean));
+    const made = compactRig(this.group, joints, lam);
+    // 被合并掉的旧几何体（衣服、靴子、脸、装备各自合过的那份）已经没人用了，现在就释放
+    const used = new Set();
+    this.group.traverse((o) => o.geometry && used.add(o.geometry));
+    this.ownGeos = this.ownGeos.filter((g) => {
+      if (used.has(g)) return true;
+      g.dispose();
+      return false;
+    });
+    this.ownGeos.push(...made);
+    return this;
+  }
+
+  // 远处的替身（见 gearParts.js bakeStandIn）：按比赛里常见的半蹲站姿把整个人烤成一两份网格，挂在 inner 下面——
+  // 整个人的翻跟头、转体（spin）、侧倾和悬浮起伏（inner）照样跟着动，只是四肢不再单独摆。
+  // 手里的三种道具另外各烤一份，拿着哪件就跟着显示哪件。护盾、冰坨、名字牌挂在 group 上，远近都照常显示。
+  // 比赛和回放里的人用，要在 compact（以及 setTeam）之后调用。烤的时候临时摆姿势，烤完原样摆回去，画面上看不出来
+  buildStandIn() {
+    this.wantStandIn = false;
+    if (this.seated) return;
+    this.dropStandIn();
+    if (!this.rig) {
+      // 原来挂在 inner 下面的零件全部收进一个组：远近切换时只开关这一个组
+      const rig = (this.rig = new THREE.Group());
+      while (this.inner.children.length) rig.add(this.inner.children[0]);
+      this.inner.add(rig);
+    }
+    const props = [this.propTube, this.propGun, this.propGatling];
+    const shown = props.map((p) => p.visible);
+    const keep = { ...this.pose };
+    const { gatV, iceT, _s: last } = this;
+    for (const k in this.pose) this.pose[k] = 0;
+    this.pose.tuck = 0.5;
+    props.forEach((p) => (p.visible = false));
+    // 直接调原型上的 update：回放录像在实例上包了一层，不能让这次临时摆姿势被录进去
+    Skier.prototype.update.call(this, 0, BAKE_POSE);
+    const own = [];
+    const add = (geo, mat) => {
+      if (!geo) return null;
+      own.push(geo);
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = true;
+      m.visible = false;
+      this.inner.add(m);
+      return m;
+    };
+    const body = bakeStandIn(this.rig, STAND_IN_CELL);
+    const lit = lam(0xffffff, { vertexColors: true });
+    const parts = [add(body.lit, lit), add(body.glow, standInGlow())].filter(Boolean);
+    // 道具：在 rig 坐标里的位置（含它自己的摆放），只把这一件显示出来烤
+    const rel = new THREE.Matrix4();
+    const propParts = props.map((p) => {
+      rel.identity();
+      for (let o = p; o !== this.rig; o = o.parent) {
+        if (o.matrixAutoUpdate) o.updateMatrix();
+        rel.premultiply(o.matrix);
+      }
+      const b = bakeStandIn(p, STAND_IN_CELL, rel);
+      return [add(b.lit, lit), add(b.glow, standInGlow())].filter(Boolean);
+    });
+    Object.assign(this.pose, keep);
+    this.gatV = gatV;
+    this.iceT = iceT;
+    props.forEach((p, i) => (p.visible = shown[i]));
+    Skier.prototype.update.call(this, 0, last || BAKE_POSE);
+    this.standIn = { parts, props: propParts, own };
+    this.far = false;
+    this.wantFar = false;
+  }
+
+  dropStandIn() {
+    const si = this.standIn;
+    if (!si) return;
+    for (const m of [...si.parts, ...si.props.flat()]) m.removeFromParent();
+    si.own.forEach((g) => g.dispose());
+    this.standIn = null;
+    this.far = false;
+    if (this.rig) this.rig.visible = true;
+  }
+
+  // 远处用替身、近处用完整的人。want：调用方按距离（带缓冲）判断的远近；
+  // 正在加速喷火时尾焰只在完整模型上，先换回完整的人
+  setFar(want) {
+    this.wantFar = want;
+    const si = this.standIn;
+    if (!si) return;
+    const far = want && !this.boosting;
+    if (far !== this.far) {
+      this.far = far;
+      this.rig.visible = !far;
+      for (const m of si.parts) m.visible = far;
+    }
+    const held = [this.propTube.visible, this.propGun.visible, this.propGatling.visible];
+    for (let i = 0; i < 3; i++) for (const m of si.props[i]) m.visible = far && held[i];
+  }
+
   dispose() {
+    this.dropStandIn();
     this.group.removeFromParent();
     this.shield.material.dispose();
     this.iceMat.dispose();

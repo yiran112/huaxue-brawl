@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="《滑雪别翻车》是一款雪山竞速游戏。沿雪道过弯、躲避障碍，体验计时、竞速和道具对抗。">
+  <meta name="theme-color" content="#101d39">
+  <title>滑雪别翻车</title>
+  <link rel="icon" href="/skis.png" type="image/png">
+  <style>
+    :root {
+      color-scheme: light;
+      background: #eef3fa;
+      color: #172746;
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; }
+
+    .page {
+      width: min(76rem, calc(100% - 4rem));
+      margin-inline: auto;
+      padding-top: clamp(1.75rem, 6vh, 5rem);
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(16rem, 0.9fr) minmax(0, 1.45fr);
+      align-items: center;
+      gap: clamp(1.5rem, 4vw, 4rem);
+      padding: clamp(1.5rem, 4.5vw, 4.5rem);
+      border-radius: 1.5rem;
+      background: linear-gradient(145deg, #101d39, #1c3e65);
+      color: #fff;
+      box-shadow: 0 1.25rem 3.5rem #18314c29;
+    }
+
+    h1 {
+      margin: 0 0 1.15rem;
+      color: #ffe184;
+      font-size: clamp(2.6rem, 5vw, 4.5rem);
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.06em;
+    }
+
+    .intro {
+      max-width: 24rem;
+      margin: 0;
+      color: #e0eafb;
+      font-size: clamp(1rem, 1.5vw, 1.24rem);
+      line-height: 1.8;
+    }
+
+    figure { margin: 0; }
+
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid #ffffff45;
+      border-radius: 0.9rem;
+      background: #c5d8ef;
+    }
+
+    figcaption {
+      margin-top: 0.65rem;
+      color: #cad9f0;
+      font-size: 0.8rem;
+      text-align: right;
+    }
+
+    .features {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: clamp(1rem, 3vw, 3rem);
+      margin-block: 2.5rem 2rem;
+    }
+
+    .features article { padding-block: 0.9rem; border-top: 2px solid #7997bf; }
+    .features h2 { margin: 0 0 0.45rem; font-size: 1.2rem; }
+    .features p { margin: 0; color: #32486b; line-height: 1.75; }
+
+    footer {
+      padding-block: 1.1rem 1.7rem;
+      border-top: 1px solid #c7d4e6;
+      font-size: 0.88rem;
+      text-align: center;
+    }
+
+    footer a { color: #28486e; text-underline-offset: 0.18em; }
+    a:focus-visible { outline: 2px solid #28486e; outline-offset: 0.25rem; }
+
+    @media (max-width: 50rem) {
+      .page { width: calc(100% - 2rem); }
+      .hero { grid-template-columns: 1fr; }
+      .intro { max-width: 36rem; }
+    }
+
+    @media (max-width: 34rem) {
+      .features { grid-template-columns: 1fr; margin-block: 1.45rem 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero" aria-labelledby="game-title">
+      <div>
+        <h1 id="game-title">滑雪别翻车</h1>
+        <p class="intro">从缆车站出发，在雪山赛道上竞速。找准过弯时机、躲开障碍，再用道具争取领先。</p>
+      </div>
+      <figure>
+        <img src="/slope.webp" width="1688" height="780" alt="几名滑雪手沿着雪松林间的雪道下坡，画面显示当前名次和触屏操作按键">
+        <figcaption>晴天雪道实机画面</figcaption>
+      </figure>
+    </section>
+
+    <section class="features" aria-label="玩法介绍">
+      <article>
+        <h2>雪道竞速</h2>
+        <p>在连续弯道和坡道上控制路线与速度，争取先冲过终点。</p>
+      </article>
+      <article>
+        <h2>道具对抗</h2>
+        <p>用雪球干扰对手，用护盾挡住干扰，抓住重新抢位的机会。</p>
+      </article>
+      <article>
+        <h2>计时挑战</h2>
+        <p>一个人练习同一条赛道，尝试刷新自己的完赛用时。</p>
+      </article>
+    </section>
+
+    <footer>
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">粤ICP备2026157660号</a>
+    </footer>
+  </main>
+</body>
+</html>

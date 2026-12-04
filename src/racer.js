@@ -42,6 +42,15 @@ const _m4 = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _qi = new THREE.Quaternion();
 const _v = new THREE.Vector3();
+// 查附近障碍时复用的桶列表（撞障碍、躲障碍各用一个），每帧不新建数组和回调
+const _hitLists = [];
+const _aimLists = [];
+// 机器人判断要不要开火：对手相对自己的位置（fwd 往前多远、lat 往右多远）满足条件就开。
+// 条件函数只建一次，每帧不再新建
+const FIRE_AHEAD = (fwd, lat) => fwd > 6 && fwd < 95 && Math.abs(lat) < 2.5 + fwd * 0.05;
+const FIRE_NEAR = (fwd, lat) => fwd > 1 && fwd < 22 && Math.abs(lat) < 2 + fwd * 0.45;
+const FIRE_BEHIND = (fwd, lat) => fwd < -3 && fwd > -45 && Math.abs(lat) < 14;
+const FIRE_MELEE = (fwd, lat) => fwd * fwd + lat * lat < 28;
 
 export class Racer {
   // opt.bot：由 AI 控制；opt.owned：由本机负责模拟（联机时别人的角色是 false）；opt.id：联机时对应的玩家编号
@@ -59,7 +68,8 @@ export class Racer {
     this.netN = 0;
     this.tpTs = 0;
     this.vis = { steer: 0, tuck: false, brake: false }; // 这一帧的姿态（发给别人用）
-    this.skier = new Skier(look);
+    // 场上八个人：每人的零件按关节合并，绘制次数少一大半（见 Skier.compact）
+    this.skier = new Skier(look).compact();
     game.scene.add(this.skier.group);
     this.ride = game.course.def?.practice
       ? { board: this.skier.form === 'board', edge: 0, skid: 0, powder: 0 }
@@ -76,6 +86,8 @@ export class Racer {
     this.surf = 0; // 脚下地表：0 普通 / 1 冰面 / 2 深雪
     this.padCool = 0;
     if (this.team >= 0) this.skier.setTeam(this.team === 0 ? 0xe8343a : 0x2f7bff);
+    // 离镜头远了换成一整块的替身；替身在开赛后的头几帧里一帧烤一个（见 main.js prepView）
+    this.skier.wantStandIn = true;
     this.label = null;
     if (!isPlayer) {
       // 真人对手的名字用青色，机器人用白色
@@ -749,34 +761,39 @@ export class Racer {
 
     // 障碍碰撞
     if (this.pos.y - h < 2.2) {
-      course.forObstacles(this.d, 12, (o) => {
-        const dx = this.pos.x - o.x;
-        const dz = this.pos.z - o.z;
-        const rr = o.r + 0.45;
-        const d2 = dx * dx + dz * dz;
-        if (d2 >= rr * rr) return;
-        const dist = Math.sqrt(d2) || 0.01;
-        const nx = dx / dist;
-        const nz = dz / dist;
-        this.pos.x = o.x + nx * rr;
-        this.pos.z = o.z + nz * rr;
-        const vn = vel.x * nx + vel.z * nz;
-        if (vn < 0) {
-          vel.x -= nx * vn * 1.4;
-          vel.z -= nz * vn * 1.4;
-          if (-vn > 9 * this.mods.crash && this.state === 'ski' && !this.finished) {
-            vel.multiplyScalar(0.55);
-            game.fx.snowBurst(this.pos, 8, 7);
-            game.sfxAt('thud', this.pos, 1);
-            if (this.invulnT <= 0) {
-              _v.set(0, 5, 0);
-              this.knock(_v, 1.25, null, o.kind === 'tree' ? '撞树' : '撞岩石');
+      const lists = course.obstacleLists(this.d, 12, _hitLists);
+      for (let li = 0; li < lists.length; li++) {
+        const arr = lists[li];
+        for (let oi = 0; oi < arr.length; oi++) {
+          const o = arr[oi];
+          const dx = this.pos.x - o.x;
+          const dz = this.pos.z - o.z;
+          const rr = o.r + 0.45;
+          const d2 = dx * dx + dz * dz;
+          if (d2 >= rr * rr) continue;
+          const dist = Math.sqrt(d2) || 0.01;
+          const nx = dx / dist;
+          const nz = dz / dist;
+          this.pos.x = o.x + nx * rr;
+          this.pos.z = o.z + nz * rr;
+          const vn = vel.x * nx + vel.z * nz;
+          if (vn < 0) {
+            vel.x -= nx * vn * 1.4;
+            vel.z -= nz * vn * 1.4;
+            if (-vn > 9 * this.mods.crash && this.state === 'ski' && !this.finished) {
+              vel.multiplyScalar(0.55);
+              game.fx.snowBurst(this.pos, 8, 7);
+              game.sfxAt('thud', this.pos, 1);
+              if (this.invulnT <= 0) {
+                _v.set(0, 5, 0);
+                this.knock(_v, 1.25, null, o.kind === 'tree' ? '撞树' : '撞岩石');
+              }
+            } else {
+              vel.multiplyScalar(0.85);
             }
-          } else {
-            vel.multiplyScalar(0.85);
           }
         }
-      });
+      }
     }
 
     // 翻滚恢复
@@ -1073,22 +1090,23 @@ export class Racer {
     } else {
       this.skier.spin.quaternion.slerp(_qi.identity(), damp(14, dt));
     }
-    this.skier.update(dt, {
-      tuck,
-      steer,
-      brake,
-      grounded: this.grounded,
-      tumbling,
-      planted,
-      speed: this.speed,
-      frozen: this.frozenT > 0,
-      thaw: this.frozenT,
-      hasProp: !!(this.weapon && WEAPONS[this.weapon].prop),
-      boost: this.boostT > 0 || this.turboT > 0 || this.nitroT > 0,
-      grab: this.grabbing && !tumbling,
-      landing: this.grounded && !tumbling ? this.landingPress : 0,
-      ride,
-    });
+    // 动作参数每帧填进同一个对象，不再每人每帧新建一个（回放记录读的也是这一帧刚填的值）
+    const vis = (this.animState ??= {});
+    vis.tuck = tuck;
+    vis.steer = steer;
+    vis.brake = brake;
+    vis.grounded = this.grounded;
+    vis.tumbling = tumbling;
+    vis.planted = planted;
+    vis.speed = this.speed;
+    vis.frozen = this.frozenT > 0;
+    vis.thaw = this.frozenT;
+    vis.hasProp = !!(this.weapon && WEAPONS[this.weapon].prop);
+    vis.boost = this.boostT > 0 || this.turboT > 0 || this.nitroT > 0;
+    vis.grab = this.grabbing && !tumbling;
+    vis.landing = this.grounded && !tumbling ? this.landingPress : 0;
+    vis.ride = ride;
+    this.skier.update(dt, vis);
     this.landingPress *= Math.exp(-7.5 * dt);
     this.skier.shield.visible = this.shieldT > 0;
     if (this.shieldT > 0) this.skier.shield.material.opacity = this.shieldT < 1 ? 0.12 + 0.2 * Math.abs(Math.sin(this.t * 14)) : 0.28;
@@ -1298,19 +1316,24 @@ export class Racer {
     const inside = Math.abs(this.pos.x - c.cx(d)) - c.halfWidth(d) < -4;
     // 本来就要大幅转向时，往要转的那一侧躲
     const turnSide = Math.abs(diff) > 0.4 ? Math.sign(-diff) : 0;
-    c.forObstacles(d + range * 0.5, range * 0.5 + 6, (o) => {
-      if (inside && o.u > 1.5) return;
-      const rx = o.x - this.pos.x;
-      const rz = o.z - this.pos.z;
-      const fwd = -sy * rx - cy * rz;
-      if (fwd < 0.5 || fwd > range + o.r) return;
-      const lat = cy * rx - sy * rz;
-      const clear = o.r + 1.8;
-      if (Math.abs(lat) < clear && fwd < best) {
-        best = fwd;
-        avoid = (turnSide || (lat >= 0 ? -1 : 1)) * (1.25 - 0.6 * (fwd / range));
+    const lists = c.obstacleLists(d + range * 0.5, range * 0.5 + 6, _aimLists);
+    for (let li = 0; li < lists.length; li++) {
+      const arr = lists[li];
+      for (let oi = 0; oi < arr.length; oi++) {
+        const o = arr[oi];
+        if (inside && o.u > 1.5) continue;
+        const rx = o.x - this.pos.x;
+        const rz = o.z - this.pos.z;
+        const fwd = -sy * rx - cy * rz;
+        if (fwd < 0.5 || fwd > range + o.r) continue;
+        const lat = cy * rx - sy * rz;
+        const clear = o.r + 1.8;
+        if (Math.abs(lat) < clear && fwd < best) {
+          best = fwd;
+          avoid = (turnSide || (lat >= 0 ? -1 : 1)) * (1.25 - 0.6 * (fwd / range));
+        }
       }
-    });
+    }
     if (avoid) steer = clamp(steer * 0.25 + avoid * 2.4, -1, 1);
     ai.steer = lerp(ai.steer, steer, damp(14, dt));
     inp.steer = ai.steer;
@@ -1357,34 +1380,35 @@ export class Racer {
     return diff;
   }
 
-  shouldFire(diff) {
-    const game = this.game;
-    const ai = this.ai;
-    const kind = WEAPONS[this.weapon].ai;
+  // 有没有对手满足 test(fwd, lat, r)
+  scanFoes(test) {
     const cy = Math.cos(this.yaw);
     const sy = Math.sin(this.yaw);
-    const scan = (test) => {
-      for (const r of game.racers) {
-        if (r === this || r.finished || r.out || this.isAlly(r)) continue;
-        const rx = r.pos.x - this.pos.x;
-        const rz = r.pos.z - this.pos.z;
-        const fwd = -sy * rx - cy * rz;
-        const lat = cy * rx - sy * rz;
-        if (test(fwd, lat, r)) return true;
-      }
-      return false;
-    };
+    for (const r of this.game.racers) {
+      if (r === this || r.finished || r.out || this.isAlly(r)) continue;
+      const rx = r.pos.x - this.pos.x;
+      const rz = r.pos.z - this.pos.z;
+      const fwd = -sy * rx - cy * rz;
+      const lat = cy * rx - sy * rz;
+      if (test(fwd, lat, r)) return true;
+    }
+    return false;
+  }
+
+  shouldFire(diff) {
+    const ai = this.ai;
+    const kind = WEAPONS[this.weapon].ai;
     switch (kind) {
       case 'ahead':
-        return ai.holdT > 9 || scan((fwd, lat) => fwd > 6 && fwd < 95 && Math.abs(lat) < 2.5 + fwd * 0.05);
+        return ai.holdT > 9 || this.scanFoes(FIRE_AHEAD);
       case 'near':
-        return ai.holdT > 10 || scan((fwd, lat) => fwd > 1 && fwd < 22 && Math.abs(lat) < 2 + fwd * 0.45);
+        return ai.holdT > 10 || this.scanFoes(FIRE_NEAR);
       case 'anyAhead':
         return (this.rank > 1 && ai.holdT > 0.8) || ai.holdT > 12;
       case 'behind':
-        return ai.holdT > 6 || scan((fwd, lat) => fwd < -3 && fwd > -45 && Math.abs(lat) < 14);
+        return ai.holdT > 6 || this.scanFoes(FIRE_BEHIND);
       case 'melee':
-        return ai.holdT > 14 || scan((fwd, lat) => fwd * fwd + lat * lat < 28);
+        return ai.holdT > 14 || this.scanFoes(FIRE_MELEE);
       case 'self':
         if (this.weapon === 'boost') return Math.abs(diff) < 0.3 && this.grounded;
         return ai.holdT > 1.5;

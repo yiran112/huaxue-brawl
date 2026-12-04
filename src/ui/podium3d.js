@@ -2,6 +2,7 @@
 // 用一块自己的小画布挨个拍，再贴进每张卡片的画布；结算面板开着时每帧都拍，角色会动。
 import * as THREE from 'three';
 import { Skier } from '../skier.js';
+import { applyToneMapping } from '../look.js';
 
 const TEAM_HEX = [0xe8343a, 0x2f7bff];
 const FACE = Math.PI - 0.5; // 面朝镜头，稍微侧过去一点
@@ -17,6 +18,8 @@ function getStage() {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(1);
     renderer.setClearColor(0x000000, 0);
+    // 和比赛画面用同一条色调映射：look.js 给所有受光照的材质加了轮廓光，不压一压高光，这里的人会比比赛里亮、发白
+    applyToneMapping(renderer);
     const scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5a94, 1.5));
     const sun = new THREE.DirectionalLight(0xffffff, 2);
@@ -71,7 +74,8 @@ export class PodiumView {
   }
 
   make(look, team, key) {
-    const skier = new Skier({ ...look });
+    // 结算面板开着时每帧都拍三个人：零件按关节合并，少画一大半
+    const skier = new Skier({ ...look }).compact();
     if (team >= 0) skier.setTeam(TEAM_HEX[team]);
     skier.setProp(null);
     skier.update(0.016, { grounded: true, speed: 0, steer: 0 });
