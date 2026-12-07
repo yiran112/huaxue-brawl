@@ -7,3 +7,5 @@ data/
 .env
 .env.*
 .vite/
+# 美术模板和参考模型：npm run art:template 生成（几十 MB），不进库
+art/模板/

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>美术模型预览</title>
+<style>
+  :root { color-scheme: dark; font: 13px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; display: flex; height: 100vh; background: #1b2130; color: #e7ecf5; overflow: hidden; }
+  #panel { width: 340px; flex: none; overflow-y: auto; padding: 12px 14px 40px; background: #232a3b; border-right: 1px solid #333d55; }
+  #view { flex: 1; position: relative; }
+  #view canvas { display: block; width: 100%; height: 100%; }
+  h1 { font-size: 16px; margin: 0 0 8px; }
+  h2 { font-size: 13px; margin: 16px 0 6px; color: #9fb0d4; font-weight: 600; }
+  label { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  label > span:first-child { width: 64px; flex: none; color: #b9c4dc; }
+  select, input[type=color] { flex: 1; min-width: 0; background: #1b2130; color: inherit; border: 1px solid #3a4560; border-radius: 4px; padding: 3px 4px; }
+  input[type=range] { flex: 1; }
+  button { background: #33405e; color: inherit; border: 1px solid #46557a; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+  button:hover { background: #3d4c70; }
+  #drop { border: 2px dashed #4a5a82; border-radius: 8px; padding: 16px 10px; text-align: center; color: #b9c4dc; cursor: pointer; }
+  #drop.over { border-color: #8fb4ff; background: #2a3550; }
+  #report { white-space: pre-wrap; font: 12px/1.45 ui-monospace, Consolas, monospace; background: #1b2130; border-radius: 6px; padding: 8px; margin: 8px 0 0; max-height: 260px; overflow-y: auto; }
+  #report:empty { display: none; }
+  .err { color: #ff8f8f; } .warn { color: #ffd27a; } .note { color: #9fb0d4; } .ok { color: #8fe3a5; }
+  #loaded { margin: 6px 0 0; padding: 0; list-style: none; }
+  #loaded li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+  #loaded li span { flex: 1; }
+  #loaded li button { padding: 0 6px; font-size: 12px; }
+  #stats { position: absolute; left: 10px; bottom: 8px; font: 12px ui-monospace, Consolas, monospace; color: #c9d4ea; text-shadow: 0 1px 2px #000; pointer-events: none; white-space: pre; }
+  #warn { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: #6a2b2b; padding: 6px 12px; border-radius: 6px; display: none; }
+  .hint { color: #8d9abb; font-size: 12px; margin: 4px 0; }
+  a { color: #8fb4ff; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <h1>美术模型预览</h1>
+  <div id="drop">把 .glb 拖到这里（或点这里选文件）<br><span class="hint">文件名按规范起：<b>hat-3-长发.glb</b>、<b>gear-sled.glb</b>，<br>或者先在下面选好槽位和编号</span></div>
+  <input id="file" type="file" accept=".glb" multiple hidden>
+  <label><span>槽位</span><select id="slot"></select></label>
+  <label><span>编号</span><select id="id"></select></label>
+  <pre id="report"></pre>
+  <ul id="loaded"></ul>
+  <button id="packed">载入游戏里已打包的模型</button>
+
+  <h2>外观</h2>
+  <label><span>装备</span><select id="gear"></select></label>
+  <label><span>发型帽子</span><select id="hat"></select></label>
+  <label><span>眼镜</span><select id="goggles"></select></label>
+  <label><span>背饰</span><select id="back"></select></label>
+  <label><span>围巾</span><select id="scarf"></select></label>
+  <label><span>道具</span><select id="prop"></select></label>
+  <label><span>外套</span><input id="jacket" type="color" value="#ff8a1f"></label>
+  <label><span>裤子</span><input id="pants" type="color" value="#2f6bff"></label>
+  <label><span>配色</span><input id="stripe" type="color" value="#ffd21f"></label>
+  <label><span>帽子颜色</span><input id="hatColor" type="color" value="#2f3fd0"></label>
+  <label><span>胡子</span><input id="mustache" type="checkbox"></label>
+
+  <h2>姿势</h2>
+  <label><span>动作</span><select id="pose"></select></label>
+  <label><span>速度</span><input id="speed" type="range" min="0" max="40" value="14"></label>
+  <label><span>加速喷火</span><input id="boost" type="checkbox"></label>
+  <label><span>开火</span><input id="fire" type="checkbox"></label>
+
+  <h2>显示</h2>
+  <label><span>程序模型</span><input id="compare" type="checkbox"> <span class="hint">关掉美术模型对比</span></label>
+  <label><span>合并网格</span><input id="compact" type="checkbox"> <span class="hint">比赛里人多时的样子</span></label>
+  <label><span>远处替身</span><input id="far" type="checkbox"></label>
+  <label><span>转台</span><input id="turn" type="checkbox"></label>
+
+  <h2>模板和参考</h2>
+  <p class="hint">先运行 <b>npm run art:template</b>，生成在 art/模板/：
+    <a href="/art/模板/本体-蒙皮模板.glb" download>蒙皮模板</a> ·
+    <a href="/art/模板/本体-分件模板.glb" download>分件模板</a> ·
+    <a href="/art/模板/参考-现有角色.glb" download>现有角色</a>。规范见 docs/美术资源规范.md</p>
+</div>
+<div id="view"><div id="warn"></div><div id="stats"></div></div>
+<script type="module" src="./art-lab.js"></script>
+</body>
+</html>

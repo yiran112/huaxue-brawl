@@ -8,6 +8,8 @@ import { GEAR, GEAR_COLOR, rarityRank } from './gear.js';
 import { GEAR_MODELS, gearKit, bakeGear } from './gearModels.js';
 import { compactRig, bakeStandIn } from './gearParts.js';
 import { outfitKit, buildHat, buildGoggles, buildBack, buildScarf } from './outfitModels.js';
+// 美术模型（public/models/，见 assets/）：有哪件就换哪件，没有就照旧用程序拼的
+import { artBody, artHat, artGoggles, artBack, artScarf, artSki, artVehicle, artStance, artProps, lookColors } from './assets/skierArt.js';
 
 // 全局共用的材质和几何体（lam 的缓存、下面的 GEO）：赛道这种整组一起释放的地方要跳过它们，
 // 不然起点站台、拱门这些借用了共享材质的零件一释放，场上别的东西用的同一份也跟着没了（下一帧又得重新上传、重新编译）
@@ -189,9 +191,12 @@ export class Skier {
     // form 决定滑法和站姿；每件装备的造型在 gearModels.js（def.model），坐多高、腿伸多远也跟着那台载具走。
     // 万一哪件装备没写 model，就借同一种 form 的基础款
     const form = (this.form = def.form || 'ski');
-    const spec = (this.spec = GEAR_MODELS[def.model] || GEAR_MODELS[form]);
+    const spec = (this.spec = artStance(gear, GEAR_MODELS[def.model] || GEAR_MODELS[form]));
     const rank = rarityRank(def.rarity);
     const trim = def.trim ?? 0xffffff;
+    // 美术模型里 tint_ 材质跟着外观变的颜色；本体换成美术模型时要拿掉的程序零件（衣服、脸、手臂、腿、靴子）
+    this.artColors = lookColors(L, trim);
+    const bodyParts = (this.bodyParts = []);
     // 雪橇 / 雪圈是坐着滑：整个人往下沉，腿往前伸
     this.sit = form === 'sled' || form === 'tube';
     this.sitDrop = spec?.sitDrop ?? (form === 'sled' ? 0.34 : form === 'tube' ? 0.26 : 0);
@@ -224,7 +229,7 @@ export class Skier {
       this.legs.push(leg);
       const g = new THREE.Group();
       g.position.set(sx * 0.17, 0.02, 0);
-      if (spec.ski) {
+      if (spec.ski && !artSki(this, g, hold, sx, kit)) {
         spec.ski(g, kit);
         bakeGear(g, kit);
       }
@@ -233,17 +238,19 @@ export class Skier {
       // 靴子与腿
       const shoe = boot.clone();
       shoe.position.x = sx * 0.17;
-      hold.add(shoe);
-      hold.add(limb(L.pants, sx * 0.17, 0.26, 0.04, sx * 0.18, 0.5, -0.14, 0.105));
-      hold.add(limb(L.pants, sx * 0.18, 0.5, -0.14, sx * 0.13, 0.72, 0.1, 0.12));
+      const shin = limb(L.pants, sx * 0.17, 0.26, 0.04, sx * 0.18, 0.5, -0.14, 0.105);
+      const thigh = limb(L.pants, sx * 0.18, 0.5, -0.14, sx * 0.13, 0.72, 0.1, 0.12);
+      hold.add(shoe, shin, thigh);
+      bodyParts.push(shoe, shin, thigh);
     }
     if (spec.build) {
       // inner 下沉了多少，载具就抬回多少：坐着滑的载具按雪面坐标造型，单板按脚底坐标
       const v = (this.vehicle = new THREE.Group());
       v.position.y = this.sitDrop;
-      spec.build(v, kit);
+      const art = artVehicle(this, v, kit);
+      if (!art) spec.build(v, kit);
       inner.add(v);
-      bakeGear(v, kit);
+      if (!art) bakeGear(v, kit);
     }
     // 合并出来的几何体是这个角色独有的，销毁时一起释放
     this.ownGeos.push(...kit.own);
@@ -255,6 +262,7 @@ export class Skier {
     const body = snowJacket(L);
     this.ownGeos.push(body.geometry);
     this.torso.add(body);
+    bodyParts.push(body);
 
     // 头
     this.head = new THREE.Group();
@@ -263,12 +271,13 @@ export class Skier {
     const face = skierFace(L, skin);
     this.ownGeos.push(face.geometry);
     this.head.add(face);
+    bodyParts.push(face);
     // 装扮的造型在 outfitModels.js；合并出来的几何体归这个角色，销毁时一起释放
     const outfit = (this.outfit = outfitKit(lam));
-    buildHat(this.head, L, outfit);
+    if (!artHat(this, outfit)) buildHat(this.head, L, outfit);
     this.eyewear = new THREE.Group();
     this.head.add(this.eyewear);
-    buildGoggles(this.eyewear, L.goggles | 0, outfit);
+    if (!artGoggles(this, L.goggles | 0, outfit)) buildGoggles(this.eyewear, L.goggles | 0, outfit);
     this.backwear = new THREE.Group();
     this.neckwear = new THREE.Group();
     this.torso.add(this.backwear, this.neckwear);
@@ -282,9 +291,13 @@ export class Skier {
     for (const sx of [-1, 1]) {
       const arm = new THREE.Group();
       arm.position.set(sx * 0.31, 0.5, 0);
-      arm.add(limb(L.jacket, 0, 0, 0, sx * 0.06, -0.26, -0.1, 0.09));
-      arm.add(limb(L.stripe, sx * 0.06, -0.26, -0.1, sx * 0.07, -0.4, -0.3, 0.085));
-      arm.add(mesh('rounded', 0x2c3b51, 0.168, 0.175, 0.191, sx * 0.07, -0.417, -0.32).rotateX(-0.46));
+      const sleeve = [
+        limb(L.jacket, 0, 0, 0, sx * 0.06, -0.26, -0.1, 0.09),
+        limb(L.stripe, sx * 0.06, -0.26, -0.1, sx * 0.07, -0.4, -0.3, 0.085),
+        mesh('rounded', 0x2c3b51, 0.168, 0.175, 0.191, sx * 0.07, -0.417, -0.32).rotateX(-0.46),
+      ];
+      arm.add(...sleeve);
+      bodyParts.push(...sleeve);
       const pole = new THREE.Group();
       pole.position.set(sx * 0.07, -0.42, -0.33);
       pole.add(mesh('cyl', 0xff6fae, 0.016, 1.15, 0.016, 0, -0.5, 0));
@@ -380,18 +393,26 @@ export class Skier {
     this.ice.visible = false;
     this.iceT = 0;
     this.group.add(this.ice);
+
+    // 美术模型：手持道具、本体（本体要在所有关节都还是初始姿势时装，见 assets/skierArt.js artBody）
+    artProps(this);
+    this.art = artBody(this);
   }
 
   // 背饰：披风随速度飘、翅膀在空中扇、火箭背包加速时喷火（animateExtras 里动）
   buildBack(kind, L) {
-    const { cape, wings, jetFlames } = buildBack(this.backwear, kind, L, this.outfit);
+    const art = artBack(this, kind);
+    const { cape, wings, jetFlames } = art || buildBack(this.backwear, kind, L, this.outfit);
+    // 程序拼的火焰每个人一份材质（销毁时释放）；美术模型的火焰用共用材质，不能释放
+    this.ownJetMats = !art;
     this.cape = cape;
     this.wings = wings;
     this.jetFlames = jetFlames;
   }
 
   buildScarf(kind, L) {
-    this.scarfTail = buildScarf(this.neckwear, kind, L, this.outfit);
+    const tail = artScarf(this, kind);
+    this.scarfTail = tail === undefined ? buildScarf(this.neckwear, kind, L, this.outfit) : tail;
   }
 
   // 团队赛：背上插一面队旗
@@ -465,6 +486,7 @@ export class Skier {
       this.head.rotation.y = Math.sin(this.t * 0.7 + this.look.hat) * 0.35;
       this.head.rotation.x = Math.sin(this.t * 0.5 + this.look.hat * 2) * 0.08;
       this.arms[0].rotation.x = -0.5 + Math.sin(this.t * 1.3 + this.look.hat) * 0.08;
+      if (this.art) this.art.sync();
       return;
     }
     const p = this.pose;
@@ -551,6 +573,8 @@ export class Skier {
     } else {
       this.iceT = 0;
     }
+    // 美术模型的骨骼对齐到这一帧摆好的关节
+    if (this.art) this.art.sync();
   }
 
   poseRide({ board, edge, skid, powder }, flail) {
@@ -649,6 +673,8 @@ export class Skier {
       ...fx.flames, ...fx.spin, ...fx.flags, ...fx.wings.map((w) => w.o),
       ...of.flames, ...of.spin, ...of.flags, ...of.wings.map((w) => w.o),
     ]).filter(Boolean));
+    // 美术本体的骨骼（坐着也算）：挂在骨骼上的零件不能被并走
+    if (this.art) for (const j of this.art.joints) joints.add(j);
     const made = compactRig(this.group, joints, lam);
     // 被合并掉的旧几何体（衣服、靴子、脸、装备各自合过的那份）已经没人用了，现在就释放
     const used = new Set();
@@ -695,7 +721,10 @@ export class Skier {
       this.inner.add(m);
       return m;
     };
+    // 蒙皮的美术本体烤不进去：先按眼下姿势算一份不蒙皮的摆上，烤完拿掉
+    const unsnap = this.art ? this.art.snapshot() : null;
     const body = bakeStandIn(this.rig, STAND_IN_CELL);
+    if (unsnap) unsnap();
     const lit = lam(0xffffff, { vertexColors: true });
     const parts = [add(body.lit, lit), add(body.glow, standInGlow())].filter(Boolean);
     // 道具：在 rig 坐标里的位置（含它自己的摆放），只把这一件显示出来烤
@@ -747,11 +776,12 @@ export class Skier {
 
   dispose() {
     this.dropStandIn();
+    if (this.art) this.art.dispose();
     this.group.removeFromParent();
     this.shield.material.dispose();
     this.iceMat.dispose();
     if (this.ownGeos) this.ownGeos.forEach((g) => g.dispose());
     if (this.ghostMats) this.ghostMats.forEach((m) => m.dispose());
-    if (this.jetFlames) this.jetFlames.forEach((f) => f.material.dispose());
+    if (this.jetFlames && this.ownJetMats) this.jetFlames.forEach((f) => f.material.dispose());
   }
 }

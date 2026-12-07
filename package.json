@@ -8,6 +8,11 @@
     "start": "vite --open",
     "build": "vite build",
     "build:wechat": "node scripts/build-wechat.js",
+    "art": "node scripts/build-art.js",
+    "art:check": "node scripts/build-art.js --check",
+    "art:template": "node scripts/export-art-template.js",
+    "art:lab": "vite --open /tools/art-lab.html",
+    "art:lab:wechat": "vite --config tools/vite.wechat-sim.config.js --open /tools/art-lab.html?webgl1",
     "preview": "vite preview",
     "serve": "node server/index.js",
     "test": "node --test test/*.test.js"
@@ -17,6 +22,7 @@
     "ws": "^8.23.0"
   },
   "devDependencies": {
+    "gltfpack": "^1.3.0",
     "three-wechat": "npm:three@0.162.0",
     "vite": "^5.4.11"
   }

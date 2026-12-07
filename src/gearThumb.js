@@ -105,6 +105,8 @@ export function appearancePreviewKey(field, look) {
 export function makeAppearancePreview(field, value, look) {
   const skier = new Skier({ ...look, gear: 'ski', goggles: 0, back: 0, scarf: 0, mustache: false, [field]: value });
   const root = new THREE.Group();
+  // 美术本体是蒙皮的：头不在 skier.head 下面，切一份静态的头放进去一起拍
+  if (field === 'hat' && skier.art?.skinned) for (const m of skier.art.headPart() || []) skier.head.add(m);
   root.add({ hat: skier.head, goggles: skier.eyewear, back: skier.backwear, scarf: skier.neckwear }[field]);
   const view = field === 'back' || field === 'scarf' ? ACCESSORY_BACK : ACCESSORY_FRONT;
   return { root, skier, view };

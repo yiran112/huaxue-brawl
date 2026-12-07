@@ -44,7 +44,7 @@ function storage(read, write, remove) {
 
 function loadPackage(path) {
   const name = path.split('/')[0];
-  if (!name.startsWith('music-')) return Promise.resolve();
+  if (!name.startsWith('music-') && !name.startsWith('models-')) return Promise.resolve();
   if (!packages.has(name)) {
     const loaded = new Promise((success, fail) => wx.loadSubpackage({ name, success, fail }));
     packages.set(name, loaded.catch((e) => {

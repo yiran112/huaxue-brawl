@@ -540,7 +540,8 @@ export function compactRig(root, joints, mat) {
 
 // 把 root 下面眼下看得见的零件，按此刻的姿势整个烤成一两份网格（坐标是 root 自己的坐标）：
 // 受光照的零件一份（颜色烘进顶点色），自己发光的零件（MeshBasic、自发光很强的）另一份，夜里远处也还亮着。
-// 半透明的、带贴图的不要（光晕、贴花这些细节离远了本来就看不清）。
+// 半透明的、带贴图的不要（光晕、贴花这些细节离远了本来就看不清）；美术模型里留贴图的材质（tex_，可能是一大块）
+// 记着贴图的平均颜色（userData.farTint，见 assets/prepare.js），按这个颜色烤进来，镂空的（alphaTest）照样不要。
 // 顺手按 cell 大小的格子把顶点归并（同一格、法线朝向差不多的顶点合成一个，缩成一点的三角形扔掉）：
 // 离镜头几十米时一格还不到一个像素，看不出区别，三角形却少一大半。法线按大致朝向分开归并，
 // 薄片的正反两面、方块的棱角不会被并成一团。返回 { lit, glow }（BufferGeometry 或 null，归调用方释放）
@@ -559,6 +560,7 @@ function addStandInPart(bin, mesh, matrix, cell, glowFrom) {
   if (!pos || !nor) return;
   const mat = mesh.material;
   const vc = mat.vertexColors ? geo.attributes.color : null;
+  const far = mat.map ? mat.userData.farTint : null;
   _sn.getNormalMatrix(matrix);
   const flip = matrix.determinant() < 0;
   const inv = 1 / cell;
@@ -569,6 +571,7 @@ function addStandInPart(bin, mesh, matrix, cell, glowFrom) {
     _sv.fromBufferAttribute(nor, v).applyMatrix3(_sn).normalize();
     _sc.copy(mat.color);
     if (vc) _sc.r *= vc.getX(v), _sc.g *= vc.getY(v), _sc.b *= vc.getZ(v);
+    if (far) _sc.r *= far[0], _sc.g *= far[1], _sc.b *= far[2];
     if (glowFrom) _sc.multiplyScalar(0.6).add(glowFrom), _sc.r = Math.min(1, _sc.r), _sc.g = Math.min(1, _sc.g), _sc.b = Math.min(1, _sc.b);
     // 格子坐标（角色身上不超过 ±4 米，每轴 512 格够用）+ 法线大致朝向（每轴 -1 / 0 / 1，共 26 种）
     const ix = (Math.round(x * inv) + 256) & 511;
@@ -655,7 +658,7 @@ export function bakeStandIn(root, cell, base = null) {
       const m = new THREE.Matrix4().multiplyMatrices(parent, ch.matrix);
       const mat = ch.material;
       if (ch.isMesh && !ch.isInstancedMesh && !ch.isSkinnedMesh && mat && !Array.isArray(mat) && mat.visible &&
-        !mat.transparent && mat.opacity >= 1 && !mat.map && !mat.alphaMap && mat.color) {
+        !mat.transparent && mat.opacity >= 1 && (!mat.map || (mat.userData.farTint && !mat.alphaTest)) && !mat.alphaMap && mat.color) {
         let from = null;
         if (mat.emissive) {
           _se.copy(mat.emissive).multiplyScalar(mat.emissiveIntensity ?? 1);
