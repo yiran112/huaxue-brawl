@@ -16,7 +16,7 @@ const COLORS = {
   line: null,
   ink: '#1e2a5a',
   ink2: '#3a4470',
-  ink3: '#7a86a8',
+  ink3: '#67739a',
 };
 const PARTS = '{{icon:parts}}';
 
@@ -240,6 +240,15 @@ export class MiniUI {
   }
 
   // outline：字外面一圈深色粗描边，再往下压一层同色硬投影（网页的 --tx）；也可以直接传描边颜色
+  // 一段字实际画出来多宽：稀有度这类小图标按图标宽度算，不按 {{icon:...}} 的字符算
+  textWidth(value, size = 17, bold = false) {
+    const c = this.ctx;
+    c.font = this.font(size, bold);
+    const text = String(value).replace(/⬢/g, PARTS);
+    const runs = iconRuns(text);
+    return runs ? runs.reduce((sum, run) => sum + runWidth(c, run, size), 0) : c.measureText(text).width;
+  }
+
   text(value, x, y, { size = 17, color = '#fff', bold = false, center = false, right = false, max = this.r - this.l, outline = false } = {}) {
     const c = this.ctx;
     c.font = this.font(size, bold);

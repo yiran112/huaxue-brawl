@@ -55,7 +55,7 @@ export function placeGear(root) {
 const basic = (opts) => new THREE.MeshBasicMaterial({ fog: false, ...opts });
 const glow = (opts) => basic({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...opts });
 
-// 墙面：天蓝渐变 + 宽竖条纹 + 白色圆点，中间一圈彩旗，墙脚一圈白色护墙板，绕一圈重复三次。
+// 墙面：天蓝渐变 + 宽竖条纹 + 白色圆点，中间一圈彩旗，墙脚一圈深天蓝护墙板，绕一圈重复三次。
 // 画布 2048×512 贴到 37.7 米宽、15 米高的一段墙上，竖着被拉长约 1.6 倍，所以圆点画成扁椭圆，贴上去才是圆的。
 // 镜头只看得到墙的下半截（画布 y > 240），彩旗和护墙板都画在这一段
 const WALL_SQUASH = 0.63;
@@ -63,9 +63,9 @@ const FLAGS = ['#ffd43b', '#ff5c8a', '#3fd68b', '#ff9a2e', '#a274ff', '#ffffff']
 function wallTex() {
   const t = canvasTex(2048, 512, (g, w, h) => {
     const bg = g.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#2f7cf0');
-    bg.addColorStop(0.45, '#4aa6ff');
-    bg.addColorStop(1, '#a6dcff');
+    bg.addColorStop(0, '#2a6fe0');
+    bg.addColorStop(0.5, '#3d8bff');
+    bg.addColorStop(1, '#62adff');
     g.fillStyle = bg;
     g.fillRect(0, 0, w, h);
     // 宽竖条纹
@@ -74,7 +74,7 @@ function wallTex() {
     g.fillStyle = 'rgba(255, 255, 255, 0.1)';
     for (let i = 0; i < n; i += 2) g.fillRect(i * sw, 0, sw, h);
     // 白色圆点（错开排）
-    g.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    g.fillStyle = 'rgba(255, 255, 255, 0.2)';
     const step = 64;
     for (let row = 0, y = 20; y < 440; y += step * WALL_SQUASH, row++) {
       for (let x = (row % 2) * step / 2; x < w + step; x += step) {
@@ -113,33 +113,33 @@ function wallTex() {
         g.stroke();
       }
     }
-    // 墙脚：白色护墙板，上沿一道深色描边和一道天蓝
-    g.fillStyle = '#ffffff';
+    // 墙脚：深天蓝护墙板，上沿一道深色描边和一道白边，板上一排竖缝
+    g.fillStyle = '#2f6be8';
     g.fillRect(0, 446, w, h - 446);
     g.fillStyle = '#1e2a5a';
     g.fillRect(0, 440, w, 6);
-    g.fillStyle = '#7fc8fd';
-    g.fillRect(0, 452, w, 8);
-    g.fillStyle = 'rgba(127, 200, 253, 0.45)';
-    for (let x = 0; x < w; x += 64) g.fillRect(x, 470, 4, h - 470);
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 446, w, 7);
+    g.fillStyle = 'rgba(31, 79, 184, 0.7)';
+    for (let x = 0; x < w; x += 64) g.fillRect(x, 466, 4, h - 466);
   });
   t.wrapS = THREE.RepeatWrapping;
   t.repeat.set(3, 1);
   return t;
 }
 
-// 地面：中间白、往外渐渐变成浅蓝，外圈一圈放射状的浅色扇面，几道白色同心圈
+// 地面：中间浅蓝、往外渐渐变成天蓝，外圈一圈放射状的浅色扇面，几道白色同心圈
 function floorTex() {
   return canvasTex(1024, 1024, (g, w) => {
     const c = w / 2;
     const bg = g.createRadialGradient(c, c, 0, c, c, c);
-    bg.addColorStop(0, '#ffffff');
-    bg.addColorStop(0.3, '#e4f3ff');
-    bg.addColorStop(0.7, '#b6dcfb');
-    bg.addColorStop(1, '#8ac6f6');
+    bg.addColorStop(0, '#b8dcff');
+    bg.addColorStop(0.3, '#93c7ff');
+    bg.addColorStop(0.7, '#66acff');
+    bg.addColorStop(1, '#4a95f2');
     g.fillStyle = bg;
     g.fillRect(0, 0, w, w);
-    g.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    g.fillStyle = 'rgba(255, 255, 255, 0.16)';
     const n = 24;
     for (let i = 0; i < n; i += 2) {
       const a0 = (i / n) * Math.PI * 2;
@@ -195,10 +195,10 @@ export class Showroom {
     const ceil = flat(new THREE.CircleGeometry(R, 48), basic({ color: 0x2f7cf0, side: THREE.BackSide }), H);
     g.add(ceil);
 
-    // 展台：天蓝底座 + 白色台面，台沿一圈黄边
+    // 展台：天蓝底座 + 浅蓝台面，台沿一圈黄边
     const base = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.7, 0.24, 72), lam(0x3d8bff));
     base.position.y = 0.12;
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.1, 72), lam(0xf2f7ff));
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.1, 72), lam(0xa8d2ff));
     top.position.y = STAGE_TOP - 0.05;
     g.add(base, top);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(2.22, 0.05, 8, 96), basic({ color: 0xffd43b }));
@@ -206,15 +206,15 @@ export class Showroom {
     rim.position.y = STAGE_TOP - 0.02;
     g.add(rim);
     g.add(flat(new THREE.RingGeometry(1.52, 1.62, 72), basic({ color: 0x7fc8fd }), STAGE_TOP + 0.004));
-    // 地上绕着展台的黄圈，会慢慢呼吸；外面再一道白圈。地面是浅色的，用普通混合（叠加发光在白地上看不见）
+    // 地上绕着展台的黄圈，会慢慢呼吸；外面再一道白圈。地面偏亮，用普通混合（叠加发光在亮地上看不见）
     this.ring = flat(new THREE.RingGeometry(3.1, 3.26, 96), basic({ color: 0xffd43b, transparent: true, opacity: 0.9, depthWrite: false }), 0.02);
     g.add(this.ring);
     g.add(flat(new THREE.RingGeometry(4.7, 4.8, 96), basic({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }), 0.02));
     // 展台周围地面被照亮的一片
-    const pool = flat(new THREE.PlaneGeometry(17, 17), basic({ map: glowTexture(), color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }), 0.015);
+    const pool = flat(new THREE.PlaneGeometry(17, 17), basic({ map: glowTexture(), color: 0xffffff, transparent: true, opacity: 0.24, depthWrite: false }), 0.015);
     g.add(pool);
     // 从顶上打下来的光柱
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 3.5, 13, 40, 1, true), glow({ map: beamTex(), color: 0xffffff, opacity: 0.08, side: THREE.DoubleSide }));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 3.5, 13, 40, 1, true), glow({ map: beamTex(), color: 0xffffff, opacity: 0.06, side: THREE.DoubleSide }));
     beam.position.y = STAGE_TOP + 6.5;
     g.add(beam);
 

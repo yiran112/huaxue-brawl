@@ -2,7 +2,7 @@
 // 白色糖果卡片（白边 + 深色描边 + 底下一层硬投影）、天蓝底白圆点、黄色主按钮、白字深色描边，不斜切不用斜体。
 export const INK = '#1e2a5a';
 export const INK2 = '#3a4470';
-export const INK3 = '#7a86a8';
+export const INK3 = '#67739a';
 export const EDGE = '#7fc8fd';
 export const WELL = '#eaf4ff';
 export const WELL2 = '#d3e6ff';
@@ -15,6 +15,12 @@ export const MINT = ['#5fe39b', '#22b965'];
 export const GRAPE = ['#c08cff', '#8a4dff'];
 export const PINK = ['#ff8cc6', '#ff4f9a'];
 export const MUTED = ['#eef2f8', '#cfd8e6'];
+// 大面板的浅蓝底（网页 --board），白色卡片放在上面才分得出层次
+export const BOARD = ['#cfe6ff', '#a9d1ff'];
+// 物品卡按稀有度的底色：上浅下深（网页 .scard.rX / .garage-tile / .wardrobe-tile 同一套）
+export const RARITY_FILL = {
+  C: ['#eef6ff', '#b9dbff'], B: ['#eafbf1', '#a6eac4'], A: ['#f3ebff', '#cdb2ff'], S: ['#fff6d6', '#ffd45e'],
+};
 
 export function gradient(c, x, y, w, h, ...colors) {
   const g = c.createLinearGradient(x, y, x + w, y + h);
@@ -70,12 +76,10 @@ export function card(ui, box, colors, { radius = 16, stripe = 0, stroke = '#fff'
   return candy(ui, box, colors, { radius, border: stroke, bw: stroke ? width : 0, ink, drop: shadow, dots: stripe });
 }
 
-// 大白板：网页 .room / .panel 的样子，白底、天蓝粗边、柔和的影子
-export function sheet(ui, { x, y, w, h }, { radius = 22, fill = ['#ffffff', '#f3f8ff'], edge = EDGE, width = 4 } = {}) {
-  ui.panel(x, y + 6, w, h, 'rgba(20,44,120,.18)', radius, null);
-  ui.panel(x, y, w, h, edge, radius, null);
-  ui.panel(x + width, y + width, w - width * 2, h - width * 2, paint(ui.ctx, fill, y, h), Math.max(2, radius - width), null);
-  return { x: x + width, y: y + width, w: w - width * 2, h: h - width * 2 };
+// 大面板：网页 .panel / .room 的样子，浅蓝底铺淡淡的白圆点，白边、深色描边加硬投影。白色卡片放在上面
+export function sheet(ui, box, { radius = 22, fill = BOARD, width = 4 } = {}) {
+  ui.panel(box.x, box.y + 14, box.w, box.h, 'rgba(20,44,120,.16)', radius, null);
+  return candy(ui, box, fill, { radius, border: '#fff', bw: width, ink: 3, drop: 6, dots: fill === BOARD ? .45 : 0 });
 }
 
 // 浅蓝凹槽：白板里分组用
@@ -130,6 +134,7 @@ export function iconBadge(ui, cx, cy, r, icon, { fill = ['#ffffff', '#e6f2ff'], 
 export function measure(ui, text, size, bold = true) {
   const c = ui.ctx;
   if (typeof c.measureText !== 'function') return String(text).length * size;
+  if (typeof ui.textWidth === 'function') return ui.textWidth(text, size, bold);
   c.font = ui.font(size, bold);
   return c.measureText(String(text)).width;
 }
@@ -191,10 +196,10 @@ export function pageHeader(ui, title, back = () => ui.back(), { sub = '', parts 
 }
 
 // 分节标题：左边一根黄色短条，深色字，后面跟一句灰色小字
-export function section(ui, label, x, y, note = '', { color = INK, size = 15 } = {}) {
-  ui.panel(x, y - 9, 5, 18, '#ffb400', 3, null);
+export function section(ui, label, x, y, note = '', { color = INK, size = 16 } = {}) {
+  ui.panel(x, y - 10, 5, 20, '#ffb400', 3, null);
   ui.text(label, x + 13, y, { size, bold: true, color });
-  if (note) ui.text(note, x + 18 + measure(ui, label, size), y + 1, { size: 11, bold: true, color: INK3 });
+  if (note) ui.text(note, x + 18 + measure(ui, label, size), y + 1, { size: 13, bold: true, color: INK2 });
 }
 
 export function scrim(ui, color) {

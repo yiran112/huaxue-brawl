@@ -1,19 +1,19 @@
 import { GEAR, TUNE_PLANS, UP_KEYS, UP_MAX } from '../src/gear.js';
 import { tuneView } from '../src/ui/tune-state.js';
-import { gradient, hit, pageHeader, ribbon, sheet, skyPage, toggle, well, INK, INK3, WELL, WELL2 } from './paint.js';
+import { gradient, hit, measure, pageHeader, ribbon, sheet, skyPage, toggle, well, INK, INK2, INK3, WELL } from './paint.js';
 
-// 科技树：浅蓝格子底，推荐路线是粗的天蓝线；节点是白色糖果块，没解锁的发灰，选中的变黄
+// 科技树：直接画在浅蓝面板上，白色竖分隔线，推荐路线是粗的天蓝线；节点是白色糖果块，没解锁的发灰，选中的变黄
 function drawTree(ui, graph, view) {
   const { ctx: c } = ui;
-  well(ui, graph, { radius: 16 });
-  for (let i = 1; i < 4; i++) ui.panel(graph.x + graph.w * i / 4 - 1, graph.y + 4, 2, graph.h - 8, WELL2, 1, null);
+  ui.panel(graph.x, graph.y, graph.w, graph.h, 'rgba(255,255,255,.22)', 16, null);
+  for (let i = 1; i < 4; i++) ui.panel(graph.x + graph.w * i / 4 - 1, graph.y + 4, 2, graph.h - 8, 'rgba(255,255,255,.6)', 1, null);
   const x = (p) => graph.x + graph.w * p.x / 100;
   const y = (p) => graph.y + graph.h * p.y / 100;
   for (const { from, to, recommended } of view.lines) {
     c.beginPath();
     c.moveTo(x(from), y(from));
     c.lineTo(x(to), y(to));
-    c.strokeStyle = recommended ? '#3d8bff' : '#c9dcf5';
+    c.strokeStyle = recommended ? '#2f6be8' : 'rgba(255,255,255,.8)';
     c.lineWidth = recommended ? 4 : 3;
     c.stroke();
   }
@@ -37,7 +37,7 @@ function drawTree(ui, graph, view) {
     ui.text(node.name, box.x + iconW + 8, box.y + nodeH * .34,
       { size: Math.min(17, nodeH * .30), color: node.locked && !node.selected ? INK3 : INK, bold: true, max: nodeW - iconW - 14 });
     ui.text(`${node.level} / ${UP_MAX}`, box.x + iconW + 8, box.y + nodeH * .71,
-      { size: Math.min(13, nodeH * .26), color: node.full ? '#22b965' : INK3, bold: true });
+      { size: Math.min(14, nodeH * .27), color: node.full ? '#128a4a' : INK2, bold: true });
     hit(ui, box, node.name, () => { ui.upSel = node.id; ui.invalidate(); });
   }
 }
@@ -53,19 +53,19 @@ export function drawTune(ui, gear) {
   const compact = b - top < 280;
   const width = r - l;
   const inner = sheet(ui, { x: l, y: top, w: width, h: b - top });
-  const footH = compact ? 56 : 68;
+  const footH = compact ? 60 : 78;
   const foot = inner.y + inner.h - footH - 6;
-  const graphTop = inner.y + (compact ? 42 : 52);
-  ui.text(GEAR[gear].name, inner.x + 14, inner.y + (compact ? 13 : 18), { size: compact ? 16 : 20, bold: true, color: INK });
-  ui.text(`改装进度 ${view.steps} / ${UP_KEYS.length * UP_MAX}`, inner.x + 14, inner.y + (compact ? 31 : 38), { size: 12, bold: true, color: INK3 });
+  const graphTop = inner.y + (compact ? 44 : 56);
+  ui.text(GEAR[gear].name, inner.x + 14, inner.y + (compact ? 13 : 19), { size: compact ? 16 : 21, bold: true, color: INK });
+  ui.text(`改装进度 ${view.steps} / ${UP_KEYS.length * UP_MAX}`, inner.x + 14, inner.y + (compact ? 32 : 42), { size: compact ? 13 : 14, bold: true, color: INK2 });
   const planW = Math.min(116, width * .16);
   Object.entries(TUNE_PLANS).forEach(([id, plan], i) => {
     const on = id === view.plan;
-    toggle(ui, plan.name, { x: inner.x + inner.w - 12 - (2 - i) * (planW + 8), y: inner.y + 10, w: planW, h: 28 }, () => {
+    toggle(ui, plan.name, { x: inner.x + inner.w - 12 - (2 - i) * (planW + 8), y: inner.y + 10, w: planW, h: 30 }, () => {
       ui.upPlan = id;
       ui.upSel = null;
       ui.invalidate();
-    }, on, { size: 13, radius: 14, base: WELL });
+    }, on, { size: 14, radius: 15, base: WELL });
   });
   drawTree(ui, { x: inner.x + 8, y: graphTop, w: inner.w - 16, h: foot - graphTop - 8 }, view);
 
@@ -73,10 +73,11 @@ export function drawTune(ui, gear) {
   const action = { x: inner.x + inner.w - actionW - 18, y: foot + (footH - 44) / 2, w: actionW, h: 44 };
   const max = action.x - inner.x - 30;
   well(ui, { x: inner.x + 8, y: foot, w: inner.w - 16, h: footH }, { radius: 16 });
-  ui.text(current.name, inner.x + 20, foot + 14, { size: compact ? 14 : 16, bold: true, color: INK, max });
-  ui.text(`${current.level} / ${UP_MAX}`, inner.x + 28 + current.name.length * (compact ? 14 : 16), foot + 15, { size: 12, bold: true, color: '#ff8a1f' });
-  ui.text(`${view.effect} / 级`, inner.x + 20, foot + (compact ? 30 : 34), { size: 12, bold: true, color: INK3, max });
-  if (reason) ui.text(reason, inner.x + 20, foot + (compact ? 44 : 52), { size: 12, bold: true, color: '#e0475e', max });
+  const nameSize = compact ? 15 : 18;
+  ui.text(current.name, inner.x + 20, foot + (compact ? 14 : 16), { size: nameSize, bold: true, color: INK, max });
+  ui.text(`${current.level} / ${UP_MAX}`, inner.x + 28 + measure(ui, current.name, nameSize), foot + (compact ? 15 : 17), { size: compact ? 13 : 15, bold: true, color: '#e07000' });
+  ui.text(`${view.effect} / 级`, inner.x + 20, foot + (compact ? 32 : 39), { size: compact ? 13 : 15, bold: true, color: INK2, max });
+  if (reason) ui.text(reason, inner.x + 20, foot + (compact ? 48 : 60), { size: compact ? 13 : 15, bold: true, color: '#e0475e', max });
   ribbon(ui, '改装', action, reason ? null : () => {
     if (!profile.upgrade(gear, current.id)) ui.toast('改装币不足', true);
     else if (profile.up(gear)[current.id] >= UP_MAX) ui.upSel = null;

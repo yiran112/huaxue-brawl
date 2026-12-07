@@ -65,7 +65,7 @@ export const shopMethods = {
     } else {
       const key = 'gear:' + id;
       const confirm = this.pendingBuy === key;
-      state = P.coins < cost ? `还差 ❄${cost - P.coins}` : '可购买';
+      state = P.coins < cost ? `<span class="short">还差 ❄${cost - P.coins}</span>` : '可购买';
       btn = `<button class="sbtn main ${confirm ? 'confirm' : ''} ${P.coins < cost ? 'poor' : ''}" data-act="buy" data-key="${key}" data-v="${id}"><b>${confirm ? '确认购买' : '购买'}</b><i>❄ ${cost}</i></button>`;
     }
     const cmp = id === cur ? '' : `<em>对比正在用的「${esc((GEAR[cur] || GEAR.ski).name)}」</em>`;

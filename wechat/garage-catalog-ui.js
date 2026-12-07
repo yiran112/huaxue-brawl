@@ -1,11 +1,10 @@
 import { GEAR_KEYS } from '../src/gear.js';
 import { rarityIcon, rarityToken } from '../src/icon-art.js';
 import { garageEntries, GARAGE_OWNERSHIP, GARAGE_RANKS, GARAGE_SORTS } from '../src/ui/garage-catalog-state.js';
-import { candy, chip, hit, pageHeader, sheet, skyPage, well, INK, INK3, MINT, SUN, SUN_INK, WELL2 } from './paint.js';
+import { candy, chip, hit, pageHeader, sheet, skyPage, well, INK, INK3, MINT, RARITY_FILL, SUN, SUN_INK, WELL2 } from './paint.js';
 import { sideNavPanel, sideNavRow } from './side-nav.js';
 
-// 装备卡按稀有度换浅色底，和网页 .garage-tile 一样
-const RARITY_TINT = { C: '#cfe6ff', B: '#c7f2dc', A: '#e2d2ff', S: '#ffe3a0' };
+// 装备卡按稀有度换底色，和网页 .garage-tile 一样
 
 // 下拉筛选：白底深色描边的胶囊
 function filterControl(ui, box, key, list, value, update) {
@@ -23,12 +22,13 @@ function gearCard(ui, box, entry, inspect) {
   if (equipped) ui.panel(x - 7, y - 7, w + 14, h + 14, 'rgba(255,212,59,.7)', 22, null);
   const fill = c.createRadialGradient
     ? (() => {
+      const [light, deep] = RARITY_FILL[gear.rarity] || RARITY_FILL.C;
       const g = c.createRadialGradient(x + w / 2, y + h * .42, 0, x + w / 2, y + h * .42, Math.max(w, h) * .62);
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(1, RARITY_TINT[gear.rarity] || RARITY_TINT.C);
+      g.addColorStop(0, light);
+      g.addColorStop(1, deep);
       return g;
     })()
-    : RARITY_TINT[gear.rarity] || RARITY_TINT.C;
+    : (RARITY_FILL[gear.rarity] || RARITY_FILL.C)[1];
   candy(ui, box, fill, { radius: 16, bw: 0, ink: 3, drop: 5 });
   // 底下一条白色名字栏
   ui.panel(x, y + h - 30, w, 30, '#fff', 14, null);

@@ -21,6 +21,7 @@
 | 标题、数字用白字 + 深色粗描边，远看也清楚 | 斜体字、细阴影 | 去掉所有斜体；大字一律白字深色粗描边加同色下压投影 |
 | 玩法、段位用颜色区分，图标放在圆形底座里 | 颜色多但发暗 | 每个玩法一个亮色，图标放进白色圆底座 |
 | 自己那一行永远高亮 | 有，但不明显 | 榜单、名次表、结算里“自己”都是黄色胶囊 + 深色描边 |
+| 大面积是彩色的，白色只用在小卡片上 | — | 大面板是浅蓝底，展厅墙面和地面是天蓝，白色只留给卡片、按钮和胶囊 |
 
 ## 2. 配色和尺寸（两端共用）
 
@@ -29,10 +30,11 @@
 | 用途 | 网页变量 | 微信常量 | 值 |
 | --- | --- | --- | --- |
 | 深色描边 / 正文 | `--ink` | `INK` | `#1e2a5a` |
-| 次要文字 | `--ink2` / `--ink3` | `INK2` / `INK3` | `#3a4470` / `#7a86a8` |
+| 次要文字 | `--ink2` / `--ink3` | `INK2` / `INK3` | `#3a4470` / `#67739a` |
 | 天蓝（选中、强调） | `--sky` `--sky-d` | `SKY` | `#6fb2ff → #3d8bff → #2f6be8` |
-| 白板的天蓝边 | `--edge` | `EDGE` | `#7fc8fd` |
-| 浅蓝凹槽（分组底） | `--well` `--well2` | `WELL` `WELL2` | `#eaf4ff` / `#d3e6ff` |
+| 大面板底 | `--board`、`--board-shadow` | `BOARD` | `#cfe6ff → #a9d1ff`，铺淡白圆点 |
+| 浅蓝凹槽（面板里分组） | `--well` `--well2` | `WELL` `WELL2` | `#eaf4ff` / `#d3e6ff` |
+| 物品卡稀有度底色 | `--r-light` / `--r-deep`（`.rC/.rB/.rA/.rS`、`data-rarity`、`data-tier`） | `RARITY_FILL` | 普通蓝、优秀绿、稀有紫、传说金 |
 | 主按钮黄 | `--sun1` `--sun2` | `SUN` | `#fff27e → #ffe14d → #ffb400`，字色 `#5a2e00` |
 | 橙（页面标题、数值） | `--orange1/2` | `ORANGE` | `#ffc061 → #ff8a1f` |
 | 红（推荐、警告、角标） | `--red1/2` | `RED` | `#ff8291 → #ff4d64` |
@@ -43,7 +45,10 @@
 规则：
 
 - **糖果卡片** = 白边 3–5px + 深色描边 2.5–3px + 往下 4–7px 的深色硬投影，圆角 16–24。
-- **白板**（设置、车库、改装这类大面板）= 白底 + 4px 天蓝边 + 柔和的影子，里面再用浅蓝凹槽分组。
+- **大面板**（设置、车库、改装、商城货架、任务栏这类）= 浅蓝底 + 4px 白边 + 深色描边和硬投影，里面用更浅的凹槽分组，白色卡片放在上面。
+- **层次**：彩色底（天蓝页面 / 3D 展厅）→ 浅蓝大面板 → 浅色凹槽 → 白色或稀有度颜色的卡片。不要把白色卡片直接铺满一大块。
+- **信息多的卡片用白底**：装备详情、商城展台下面的详情条这类挤满文字和数值的卡片，底色用白色（网页 `var(--paper-card)`，微信 `sheet(..., { fill: PAPER })`），不铺浅蓝和圆点；属性数值放进一条浅蓝凹槽。
+- **字号下限**：微信大厅类页面会按约 0.65 倍缩放，所以画布字号：说明、标签不小于 13，属性名 14 以上、数值 20 以上；次要文字用 `INK2`，`INK3` 只留给英文小标题这类装饰字。网页正文不小于 12px，属性数值 20px。
 - **选中态** = 天蓝渐变 + 深色描边 + 白字描边；未选中 = 白底 / 浅蓝底深色字。
 - **字体**：只用粗体，不用斜体；大标题、名次、倒计时用白字（或黄字）深色粗描边。
 - 微信的点击区不小于 44 实际像素（`test/wechat-home-layout.test.js` 会检查）。
@@ -53,7 +58,7 @@
 | 组件 | 网页 | 微信（`wechat/paint.js`） |
 | --- | --- | --- |
 | 糖果卡片 | 各页卡片统一的 `box-shadow: 0 0 0 3px var(--ink), 0 Npx 0 3px var(--ink)` 写法 | `candy()`（旧的 `card()` 也转到它） |
-| 白板 / 凹槽 | `.panel`、`.room`、`var(--well)` 背景 | `sheet()`、`well()` |
+| 大面板 / 凹槽 | `.panel`、`.room`、`.shelf`、`.sinfo` 等用 `var(--board)`，凹槽用 `var(--well)` | `sheet()`、`well()` |
 | 天蓝点点底 | 模式选择 `.msel`、结算 `#results` 等 | `skyPage()`、`dots()` |
 | 页头（返回 + 橙色标题 + 货币） | `.top` / `.ptitle` / `.coin` | `pageHeader()`、`coinPill()` |
 | 按钮 | `.btn`、`.btn.go`（黄色主按钮）、`.btn.sm` | `ribbon()`、`ui.button()` |
@@ -61,6 +66,7 @@
 | 圆形图标底座 | `.mico`（模式卡）等 | `iconBadge()` |
 | 侧边栏 | `src/ui/side-nav.css` | `wechat/side-nav.js` |
 | 进度条 | `.xpbar` | `meter()` |
+| 量文字宽度 | — | `measure()`（会把稀有度这类小图标按图标宽度算） |
 
 ## 4. 改了哪些页面
 
@@ -68,7 +74,7 @@
 
 主要文件：
 
-- 网页：`index.html`、`src/quest.css`、`src/ui/*.css`，少量结构改动在 `src/ui.js`、`src/ui/ranked.js`、`src/ui/matching.js`；`src/showroom.js` 和 `src/main.js` 里展厅的灯光、地面换成亮色。
+- 网页：`index.html`、`src/quest.css`、`src/ui/*.css`，少量结构改动在 `src/ui.js`、`src/ui/ranked.js`、`src/ui/matching.js`；`src/showroom.js` 和 `src/main.js` 里展厅的墙、护墙板、地面、展台和灯光换成天蓝色调。
 - 微信：`wechat/paint.js`（公共画法）、`wechat/ui.js`（字体、描边字、按钮、提示）、`wechat/lobby-ui.js`、`wechat/pages.js`、`wechat/showroom-ui.js`、`wechat/garage-catalog-ui.js`、`wechat/tune-ui.js`、`wechat/wardrobe-ui.js`、`wechat/ranked-ui.js`、`wechat/race-ui.js`、`wechat/results-ui.js`、`wechat/side-nav.js`。
 
 没改的：游戏玩法、数值、页面结构和跳转、所有按钮的功能和文字。界面上**没有加任何说明性文字**，只换了长相。
@@ -81,7 +87,7 @@
 
 ## 6. 以后加新界面时
 
-1. 颜色只用上面表里的变量 / 常量，不要再写深蓝半透明面板。
-2. 新卡片用 `candy()` / 网页的糖果 box-shadow 写法，新大面板用 `sheet()` / `.panel`。
+1. 颜色只用上面表里的变量 / 常量，不要再写深蓝半透明面板，也不要再写整块的白底大面板。
+2. 新卡片用 `candy()` / 网页的糖果 box-shadow 写法，新大面板用 `sheet()` / `var(--board)`。
 3. 一个页面只有一个黄色主按钮。
 4. 网页和微信同一个页面的文字要一样；不要加解释性的小字。

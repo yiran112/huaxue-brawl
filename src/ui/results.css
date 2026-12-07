@@ -153,7 +153,7 @@
 }
 .rr-rank { min-width: 1.7em; text-align: center; white-space: nowrap; }
 .rr-row .rr-rank {
-  color: #7a86a8;
+  color: #67739a;
   font-size: 1.5em;
   font-weight: 900;
   line-height: 1;
@@ -217,7 +217,7 @@
 }
 .res-award > span { grid-row: span 2; font-size: 21px; line-height: 1; }
 .res-award b { font-size: 12px; color: #ff8a1f; }
-.res-award small { max-width: 175px; overflow: hidden; color: #7a86a8; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.res-award small { max-width: 175px; overflow: hidden; color: #67739a; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .res-award.me { background: linear-gradient(180deg, #ffe14d, #ffb400); box-shadow: 0 0 0 2px #1e2a5a, 0 3px 0 2px #1e2a5a; }
 .res-award.me b { color: #5a2e00; }
 
@@ -456,7 +456,7 @@
 .rg-coin { color: #2f6be8; }
 .rg-part { color: #5a2bc0; background: #f1e8ff; }
 .rg-up { color: #5a2e00; background: var(--res-gold); }
-.rg-lv { display: flex; align-items: center; gap: 6px; color: #7a86a8; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.rg-lv { display: flex; align-items: center; gap: 6px; color: #67739a; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .rg-lv .xpbar { display: block; width: clamp(48px, 6vw, 84px); }
 .res-more { flex: none; color: #2f6be8; font-size: 12px; font-weight: 900; white-space: nowrap; }
 .res-more::after { content: ' ▴'; }
@@ -483,9 +483,9 @@
 #resReward .rx { width: 48px; text-align: right; color: #22b965; }
 #resReward .rc { width: 62px; text-align: right; color: #2f6be8; }
 #resReward .rp { width: 50px; text-align: right; color: #8a4dff; }
-#resReward .rl.head { font-size: 12px; color: #7a86a8; }
-#resReward .rl.head :is(.rx, .rc, .rp) { color: #7a86a8; }
-#resReward .rl.note { font-size: 11px; color: #7a86a8; }
+#resReward .rl.head { font-size: 12px; color: #67739a; }
+#resReward .rl.head :is(.rx, .rc, .rp) { color: #67739a; }
+#resReward .rl.note { font-size: 11px; color: #67739a; }
 #resReward .rl.gold > span:first-child { color: #ff8a1f; }
 #resReward .rl.good > span:first-child { color: #22b965; }
 #resReward .rl.total { padding-top: 6px; border: 0; font-size: 16px; font-weight: 900; }

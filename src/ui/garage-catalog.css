@@ -3,8 +3,7 @@
 .garage-catalog-open #menuToast { top: 65px; bottom: auto; }
 .garage-catalog { position: relative; grid-area: 2 / 1 / 3 / -1; flex: 1 1 auto; isolation: isolate; overflow: hidden; display: grid; min-height: 0;
   grid-template-columns: clamp(118px, 13vw, 174px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px 16px;
-  padding: 12px; border-radius: 26px; color: var(--ink); border: 4px solid var(--edge); background: linear-gradient(180deg, #fff 70%, #f1f7ff);
-  box-shadow: inset 0 0 0 3px #fff, 0 7px 0 rgba(31, 79, 184, .3), var(--drop); }
+  padding: 12px; border-radius: 26px; color: var(--ink); border: 4px solid #fff; background: var(--board); box-shadow: var(--board-shadow); }
 .garage-catalog-nav { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
 .garage-catalog-nav button { flex: none; white-space: nowrap; }
 .garage-catalog-body { min-width: 0; min-height: 0; grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 10px; }
@@ -17,15 +16,12 @@
 .garage-filters input::placeholder { color: var(--ink3); }
 .garage-catalog-list { min-height: 0; overflow-y: auto; padding: 6px 8px 10px 6px; scrollbar-width: thin; scrollbar-color: #9cc4f5 transparent; }
 .garage-catalog-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 14px; }
-/* 装备卡：按稀有度换浅色底，深色描边加厚度，底下一条白色名字栏 */
+/* 装备卡：按稀有度换底色（--r-light / --r-deep 在 index.html），深色描边加厚度，底下一条白色名字栏 */
 .garage-tile { position: relative; display: grid; grid-template-rows: 1fr auto; min-width: 0; min-height: 110px; overflow: hidden;
   padding: 0; border-radius: 18px; color: var(--ink); text-align: left;
-  background: radial-gradient(ellipse at 50% 42%, #fff, #cfe6ff 72%); box-shadow: 0 0 0 3px var(--ink), 0 5px 0 3px var(--ink);
+  background: radial-gradient(ellipse at 50% 42%, var(--r-light, #eef6ff), var(--r-deep, #b9dbff) 72%); box-shadow: 0 0 0 3px var(--ink), 0 5px 0 3px var(--ink);
   transition: transform .12s cubic-bezier(.3, 1.6, .5, 1), box-shadow .1s; }
 .garage-tile::after { content: ''; grid-area: 1 / 1; padding-top: 85%; }
-.garage-tile[data-rarity="B"] { background: radial-gradient(ellipse at 50% 42%, #fff, #c7f2dc 72%); }
-.garage-tile[data-rarity="A"] { background: radial-gradient(ellipse at 50% 42%, #fff, #e2d2ff 72%); }
-.garage-tile[data-rarity="S"] { background: radial-gradient(ellipse at 50% 42%, #fff, #ffe3a0 72%); }
 .garage-tile.current { box-shadow: 0 0 0 3px var(--ink), 0 5px 0 3px var(--ink), 0 0 0 9px rgba(255, 212, 59, .7); }
 .garage-tile:hover { transform: translateY(-3px); }
 .garage-tile:active { transform: translateY(3px); box-shadow: 0 0 0 3px var(--ink), 0 2px 0 3px var(--ink); }

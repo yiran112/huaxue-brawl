@@ -1,13 +1,11 @@
 import { WARDROBE_GROUPS, previewWardrobe, wardrobeAction, wardrobeState } from '../src/ui/appearance.js';
 import { rarityIcon } from '../src/icon-art.js';
 import { hex } from '../src/ui/common.js';
-import { candy, gradient, hit, pageHeader, ribbon, section, sheet, INK, INK3, MINT } from './paint.js';
+import { candy, gradient, hit, pageHeader, ribbon, section, sheet, INK, INK2, INK3, MINT, RARITY_FILL } from './paint.js';
 import { sideNavPanel, sideNavRow } from './side-nav.js';
 
-// 物品卡按稀有度换浅色底，和车库、商城一样
-const TILE_COLORS = {
-  C: ['#ffffff', '#d6e9ff'], B: ['#ffffff', '#c7f2dc'], A: ['#ffffff', '#e2d2ff'], S: ['#ffffff', '#ffe3a0'],
-};
+// 物品卡按稀有度换底色，和车库、商城一样
+const TILE_COLORS = RARITY_FILL;
 
 function wardrobeNav(ui, box, state, select) {
   const rows = WARDROBE_GROUPS.length + (ui.wardrobeCollapsed ? 0 : state.group.parts.length);
@@ -130,8 +128,8 @@ export function drawWardrobe(ui) {
 
   const detailW = Math.min(185, w * .25);
   candy(ui, { x: l + 2, y: foot + 2, w: detailW - 4, h: 48 }, ['#ffffff', '#eef5ff'], { radius: 16, bw: 0, ink: 2.5, drop: 4 });
-  ui.text(focused.name, l + 14, foot + 17, { size: 18, bold: true, color: INK, max: detailW - 24 });
-  ui.text(detail, l + 14, foot + 37, { size: 12, bold: true, color: INK3, max: detailW - 24 });
+  ui.text(focused.name, l + 14, foot + 16, { size: 18, bold: true, color: INK, max: detailW - 24 });
+  ui.text(detail, l + 14, foot + 37, { size: 14, bold: true, color: INK2, max: detailW - 24 });
   const action = { x: stage.x + stage.w / 2 - 75, y: foot + 2, w: 150, h: 44 };
   if (focused.equipped) {
     ribbon(ui, label, action, null, { muted: true, size: 17 });

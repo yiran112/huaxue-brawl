@@ -8,7 +8,7 @@
 
 .quest .qgrid { flex: 0 1 auto; min-height: 0; width: 100%; max-width: 1560px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.22fr) minmax(0, 1.22fr) minmax(0, .8fr);
   grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: clamp(14px, 1.3vw, 24px); padding: 3px 3px 9px; }
-.quest .qcard { min-height: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--ink); background: #fff; border: 4px solid #fff; border-radius: 26px;
+.quest .qcard { min-height: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--ink); background: var(--board); border: 4px solid #fff; border-radius: 26px;
   box-shadow: 0 0 0 3px var(--ink), 0 8px 0 3px var(--ink), 0 18px 30px rgba(20, 44, 120, .3); animation: qIn .4s cubic-bezier(.3, 1.4, .5, 1) backwards; }
 .quest .qcard.week { animation-delay: 50ms; }
 .quest .qcard.next { animation-delay: 100ms; }
@@ -40,7 +40,7 @@
 .quest .qbody::-webkit-scrollbar-thumb { background: rgba(61, 139, 255, .35); border-radius: 3px; }
 
 /* 一条任务：左边圆形图标，中间名字 + 说明 + 进度条，右边奖励 */
-.quest .qrow { display: flex; align-items: center; gap: 13px; padding: clamp(9px, 2vh, 22px) 2px; border-bottom: 2px dashed var(--well2); }
+.quest .qrow { display: flex; align-items: center; gap: 13px; padding: clamp(9px, 2vh, 22px) 2px; border-bottom: 2px dashed #fff; }
 .quest .qrow:nth-last-child(2), .quest .qitem:nth-last-child(2) { border-bottom: 0; }
 .quest .qic { flex: none; width: clamp(44px, 5.4vh, 60px); height: clamp(44px, 5.4vh, 60px); display: grid; place-items: center; font-size: clamp(21px, 2.6vh, 29px); border-radius: 50%;
   border: 3px solid; }
@@ -98,7 +98,7 @@
 .quest .qgo:active { transform: translateY(4px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .35), inset 0 -2px 0 var(--red-lip), 0 1px 0 var(--ink); }
 
 /* 右边窄卡片：一条条列下来 */
-.quest .qitem { display: flex; align-items: center; gap: 11px; padding: clamp(8px, 1.5vh, 16px) 2px; border-bottom: 2px dashed var(--well2); }
+.quest .qitem { display: flex; align-items: center; gap: 11px; padding: clamp(8px, 1.5vh, 16px) 2px; border-bottom: 2px dashed #fff; }
 .quest .qitem b { display: block; font-size: 15px; font-weight: 900; }
 .quest .qitem small { display: block; font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--ink3); }
 .quest .qsep { margin: 12px 0 0; padding: 3px 10px; border-radius: 10px; font-size: 12px; font-weight: 900; color: var(--sky-d); background: var(--soft); }
