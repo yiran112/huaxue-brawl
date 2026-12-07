@@ -7,7 +7,6 @@ import { applyGameIcons } from './ui/web-icons.js';
 import { loadArt } from './assets/registry.js';
 import './ui/web-icons.css';
 import './ui/side-nav.css';
-import './ui/side-nav.css';
 
 applyGameIcons(document.body);
 const preview = import.meta.env.DEV && new URLSearchParams(location.search).has('results-preview');

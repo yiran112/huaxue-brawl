@@ -39,7 +39,7 @@ function render(w, h) {
   return { ui, texts };
 }
 
-test('微信模式选择：玩法说明一行放得下，并且落在斜切卡片里', () => {
+test('微信模式选择：玩法说明一行放得下，并且居中落在卡片里', () => {
   // 1160 宽是 16:9 手机横屏，1299 是刘海屏横屏
   for (const [w, h] of [[1160, 652], [1299, 600]]) {
     const { ui, texts } = render(w, h);
@@ -49,8 +49,8 @@ test('微信模式选择：玩法说明一行放得下，并且落在斜切卡�
       assert.deepEqual(lines.map((t) => t.value), [MODES[id].desc], `${w} 宽时「${MODES[id].name}」的说明要一行放下`);
       const [line] = lines;
       const half = ui.ctx.measureText(line.value).width / 2;
-      const center = box.x + box.w / 2 - .20 * (line.y - box.y - box.h / 2);
-      assert.ok(Math.abs(line.x - center) < 1, `「${MODES[id].name}」的说明要沿斜切中线居中`);
+      const center = box.x + box.w / 2;
+      assert.ok(Math.abs(line.x - center) < 1, `「${MODES[id].name}」的说明要在卡片里居中`);
       assert.ok(half <= box.w / 2 - 10, `「${MODES[id].name}」的说明离卡片边框太近`);
       assert.ok(line.y + 9 <= box.y + box.h - 16, `「${MODES[id].name}」的说明压到了卡片底边`);
     }

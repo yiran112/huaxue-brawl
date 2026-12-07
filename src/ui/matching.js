@@ -137,33 +137,6 @@ export const matchMethods = {
     if (title) title.innerHTML = this.goTitle();
   },
 
-  // 开始比赛框：信息块右下角挖一个圆角缺口，大黄按钮嵌在里面，描边沿着缺口走。形状跟着实际尺寸算
-  shapePlay(el) {
-    if (this.playRO) this.playRO.disconnect();
-    const pick = el.querySelector('.hplay .hpick');
-    const go = el.querySelector('.hplay .hready');
-    if (!pick || !go) return;
-    const line = pick.querySelector('.hpline path');
-    const draw = () => {
-      const w = pick.offsetWidth;
-      const h = pick.offsetHeight;
-      if (!w || !h) return;
-      const gap = pick.offsetLeft;
-      const nx = go.offsetLeft - pick.offsetLeft - gap;
-      const ny = go.offsetTop - pick.offsetTop - gap;
-      const r = 12;
-      const c = (parseFloat(getComputedStyle(go).borderTopLeftRadius) || 0) + gap;
-      const d = `M${r} 0H${w - r}A${r} ${r} 0 0 1 ${w} ${r}V${ny - r}A${r} ${r} 0 0 1 ${w - r} ${ny}H${nx + c}A${c} ${c} 0 0 0 ${nx} ${ny + c}`
-        + `V${h - r}A${r} ${r} 0 0 1 ${nx - r} ${h}H${r}A${r} ${r} 0 0 1 0 ${h - r}V${r}A${r} ${r} 0 0 1 ${r} 0Z`;
-      pick.style.clipPath = `path('${d}')`;
-      line.setAttribute('d', d);
-    };
-    draw();
-    this.playRO = new ResizeObserver(draw);
-    this.playRO.observe(pick);
-    this.playRO.observe(go);
-  },
-
   // 匹配倒计时
   tickMatch(ms) {
     if (!this.matchText) return;

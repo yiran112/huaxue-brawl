@@ -1,4 +1,4 @@
-// 展厅：成长 / 车库 / 角色页的背景。一间暗蓝色的圆形展厅，中间是发光的圆形展台，玩家的角色踩着装备站在台上。
+// 展厅：成长 / 车库 / 角色页的背景。一间天蓝色的圆形派对展厅（墙上挂彩旗），中间是蓝白两层的圆形展台，玩家的角色踩着装备站在台上。
 // 整间展厅是封闭的，主程序把它放在离赛道很远的高空，从里面看不到外面的雪山。
 import * as THREE from 'three';
 import { Skier, lam } from './skier.js';
@@ -18,7 +18,7 @@ const GEAR_SIZE = 4.2;
 export const GEAR_TILT = 0.32;
 export const GEAR_BOB = 0.05;
 export const GEAR_CLEAR = 0.15; // 转到哪个方向、浮到最低，离台面也至少留这么高
-const HOLO_FONT = 'italic 900 168px "Arial Black", Impact, "Microsoft YaHei", sans-serif';
+const HOLO_FONT = '900 168px "Arial Black", Impact, "Microsoft YaHei", sans-serif';
 
 // 只摆装备时的摆法：包围盒中心对准转轴，最长的一边放大到 GEAR_SIZE。
 // 圆的（雪圈、飞碟）宽和长差不多，同样长度看着大一圈，按宽的 1.5 倍算。
@@ -55,75 +55,103 @@ export function placeGear(root) {
 const basic = (opts) => new THREE.MeshBasicMaterial({ fog: false, ...opts });
 const glow = (opts) => basic({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...opts });
 
-// 墙面：深蓝渐变 + 一格格墙板 + 竖灯条，绕一圈重复三次
+// 墙面：天蓝渐变 + 宽竖条纹 + 白色圆点，中间一圈彩旗，墙脚一圈白色护墙板，绕一圈重复三次。
+// 画布 2048×512 贴到 37.7 米宽、15 米高的一段墙上，竖着被拉长约 1.6 倍，所以圆点画成扁椭圆，贴上去才是圆的。
+// 镜头只看得到墙的下半截（画布 y > 240），彩旗和护墙板都画在这一段
+const WALL_SQUASH = 0.63;
+const FLAGS = ['#ffd43b', '#ff5c8a', '#3fd68b', '#ff9a2e', '#a274ff', '#ffffff'];
 function wallTex() {
   const t = canvasTex(2048, 512, (g, w, h) => {
     const bg = g.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#030819');
-    bg.addColorStop(0.35, '#0a1d58');
-    bg.addColorStop(0.8, '#14409c');
-    bg.addColorStop(1, '#0b2466');
+    bg.addColorStop(0, '#2f7cf0');
+    bg.addColorStop(0.45, '#4aa6ff');
+    bg.addColorStop(1, '#a6dcff');
     g.fillStyle = bg;
     g.fillRect(0, 0, w, h);
-    const n = 8;
-    const pw = w / n;
-    for (let i = 0; i < n; i++) {
-      const x = i * pw;
-      g.fillStyle = 'rgba(90, 150, 255, 0.10)';
-      g.fillRect(x + 26, 170, pw - 52, 250);
-      g.strokeStyle = 'rgba(140, 200, 255, 0.32)';
-      g.lineWidth = 2;
-      g.strokeRect(x + 26, 170, pw - 52, 250);
-      g.fillStyle = 'rgba(140, 200, 255, 0.16)';
-      g.fillRect(x + 26, 170, pw - 52, 12);
-      // 墙板里的斜纹
-      g.strokeStyle = 'rgba(140, 200, 255, 0.08)';
-      for (let k = 0; k < 6; k++) {
+    // 宽竖条纹
+    const n = 16;
+    const sw = w / n;
+    g.fillStyle = 'rgba(255, 255, 255, 0.1)';
+    for (let i = 0; i < n; i += 2) g.fillRect(i * sw, 0, sw, h);
+    // 白色圆点（错开排）
+    g.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    const step = 64;
+    for (let row = 0, y = 20; y < 440; y += step * WALL_SQUASH, row++) {
+      for (let x = (row % 2) * step / 2; x < w + step; x += step) {
         g.beginPath();
-        g.moveTo(x + 40 + k * 32, 410);
-        g.lineTo(x + 100 + k * 32, 190);
+        g.ellipse(x, y, 7, 7 * WALL_SQUASH, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    // 彩旗：每一段绳子往下垂一点，挂一串三角旗
+    const spans = 8;
+    const sp = w / spans;
+    for (let i = 0; i < spans; i++) {
+      const x0 = i * sp;
+      const sag = (x) => 262 + Math.sin(((x - x0) / sp) * Math.PI) * 34;
+      g.strokeStyle = '#1e2a5a';
+      g.lineWidth = 3;
+      g.beginPath();
+      for (let x = x0; x <= x0 + sp; x += 8) {
+        if (x === x0) g.moveTo(x, sag(x));
+        else g.lineTo(x, sag(x));
+      }
+      g.stroke();
+      const flags = 7;
+      for (let k = 0; k < flags; k++) {
+        const fx = x0 + ((k + 0.5) / flags) * sp;
+        const fw = (sp / flags) * 0.72;
+        const y = sag(fx);
+        g.beginPath();
+        g.moveTo(fx - fw / 2, y);
+        g.lineTo(fx + fw / 2, y);
+        g.lineTo(fx, y + 52);
+        g.closePath();
+        g.fillStyle = FLAGS[(i * flags + k) % FLAGS.length];
+        g.fill();
+        g.lineWidth = 3;
         g.stroke();
       }
     }
-    // 墙板之间的竖灯条（画布左右两端各画半条，接缝处正好拼成一条）
-    g.shadowColor = '#3fc8ff';
-    g.shadowBlur = 26;
-    g.fillStyle = '#c8f3ff';
-    for (let i = 0; i <= n; i++) g.fillRect(i * pw - 4, 120, 8, 340);
-    // 墙脚和高处各一圈灯带
-    g.fillRect(0, 474, w, 5);
-    g.shadowBlur = 14;
-    g.fillStyle = 'rgba(160, 225, 255, 0.7)';
-    g.fillRect(0, 140, w, 3);
-    g.shadowBlur = 0;
+    // 墙脚：白色护墙板，上沿一道深色描边和一道天蓝
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 446, w, h - 446);
+    g.fillStyle = '#1e2a5a';
+    g.fillRect(0, 440, w, 6);
+    g.fillStyle = '#7fc8fd';
+    g.fillRect(0, 452, w, 8);
+    g.fillStyle = 'rgba(127, 200, 253, 0.45)';
+    for (let x = 0; x < w; x += 64) g.fillRect(x, 470, 4, h - 470);
   });
   t.wrapS = THREE.RepeatWrapping;
   t.repeat.set(3, 1);
   return t;
 }
 
-// 地面：中间亮、四周暗，一圈圈同心线加放射线
+// 地面：中间白、往外渐渐变成浅蓝，外圈一圈放射状的浅色扇面，几道白色同心圈
 function floorTex() {
   return canvasTex(1024, 1024, (g, w) => {
     const c = w / 2;
     const bg = g.createRadialGradient(c, c, 0, c, c, c);
-    bg.addColorStop(0, '#2a55c0');
-    bg.addColorStop(0.3, '#16337f');
-    bg.addColorStop(0.7, '#0a1a4a');
-    bg.addColorStop(1, '#050d2a');
+    bg.addColorStop(0, '#ffffff');
+    bg.addColorStop(0.3, '#e4f3ff');
+    bg.addColorStop(0.7, '#b6dcfb');
+    bg.addColorStop(1, '#8ac6f6');
     g.fillStyle = bg;
     g.fillRect(0, 0, w, w);
-    g.strokeStyle = 'rgba(150, 205, 255, 0.10)';
-    g.lineWidth = 2;
-    for (let i = 0; i < 36; i++) {
-      const a = (i / 36) * Math.PI * 2;
+    g.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    const n = 24;
+    for (let i = 0; i < n; i += 2) {
+      const a0 = (i / n) * Math.PI * 2;
+      const a1 = ((i + 1) / n) * Math.PI * 2;
       g.beginPath();
-      g.moveTo(c + Math.cos(a) * 120, c + Math.sin(a) * 120);
-      g.lineTo(c + Math.cos(a) * c, c + Math.sin(a) * c);
-      g.stroke();
+      g.arc(c, c, c, a0, a1);
+      g.arc(c, c, 170, a1, a0, true);
+      g.closePath();
+      g.fill();
     }
-    for (const [r, alpha, lw] of [[150, 0.5, 4], [215, 0.22, 2], [300, 0.16, 2], [400, 0.12, 2], [490, 0.1, 2]]) {
-      g.strokeStyle = `rgba(150, 215, 255, ${alpha})`;
+    for (const [r, alpha, lw] of [[170, 0.9, 6], [230, 0.6, 3], [320, 0.45, 3], [420, 0.35, 3]]) {
+      g.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
       g.lineWidth = lw;
       g.beginPath();
       g.arc(c, c, r, 0, Math.PI * 2);
@@ -164,35 +192,35 @@ export class Showroom {
     // 外壳
     g.add(new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 72, 1, true), basic({ map: wallTex(), side: THREE.BackSide })).translateY(H / 2));
     g.add(flat(new THREE.CircleGeometry(R, 72), basic({ map: floorTex() }), 0));
-    const ceil = flat(new THREE.CircleGeometry(R, 48), basic({ color: 0x030819, side: THREE.BackSide }), H);
+    const ceil = flat(new THREE.CircleGeometry(R, 48), basic({ color: 0x2f7cf0, side: THREE.BackSide }), H);
     g.add(ceil);
 
-    // 展台：深色底座 + 浅色台面，台沿一圈灯
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.7, 0.24, 72), lam(0x263c78));
+    // 展台：天蓝底座 + 白色台面，台沿一圈黄边
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.7, 0.24, 72), lam(0x3d8bff));
     base.position.y = 0.12;
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.1, 72), lam(0x8296d2));
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.1, 72), lam(0xf2f7ff));
     top.position.y = STAGE_TOP - 0.05;
     g.add(base, top);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(2.22, 0.04, 8, 96), basic({ color: 0x8fe8ff }));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(2.22, 0.05, 8, 96), basic({ color: 0xffd43b }));
     rim.rotation.x = Math.PI / 2;
     rim.position.y = STAGE_TOP - 0.02;
     g.add(rim);
-    g.add(flat(new THREE.RingGeometry(1.56, 1.6, 72), basic({ color: 0xcfe2ff }), STAGE_TOP + 0.004));
-    // 地上绕着展台的光圈，会慢慢呼吸
-    this.ring = flat(new THREE.RingGeometry(3.1, 3.22, 96), glow({ color: 0x6fdcff, opacity: 0.9 }), 0.02);
+    g.add(flat(new THREE.RingGeometry(1.52, 1.62, 72), basic({ color: 0x7fc8fd }), STAGE_TOP + 0.004));
+    // 地上绕着展台的黄圈，会慢慢呼吸；外面再一道白圈。地面是浅色的，用普通混合（叠加发光在白地上看不见）
+    this.ring = flat(new THREE.RingGeometry(3.1, 3.26, 96), basic({ color: 0xffd43b, transparent: true, opacity: 0.9, depthWrite: false }), 0.02);
     g.add(this.ring);
-    g.add(flat(new THREE.RingGeometry(4.7, 4.76, 96), glow({ color: 0x6fdcff, opacity: 0.4 }), 0.02));
+    g.add(flat(new THREE.RingGeometry(4.7, 4.8, 96), basic({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }), 0.02));
     // 展台周围地面被照亮的一片
-    const pool = flat(new THREE.PlaneGeometry(17, 17), glow({ map: glowTexture(), color: 0x3f7dff, opacity: 0.55 }), 0.015);
+    const pool = flat(new THREE.PlaneGeometry(17, 17), basic({ map: glowTexture(), color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }), 0.015);
     g.add(pool);
     // 从顶上打下来的光柱
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 3.5, 13, 40, 1, true), glow({ map: beamTex(), color: 0x9fd0ff, opacity: 0.1, side: THREE.DoubleSide }));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 3.5, 13, 40, 1, true), glow({ map: beamTex(), color: 0xffffff, opacity: 0.08, side: THREE.DoubleSide }));
     beam.position.y = STAGE_TOP + 6.5;
     g.add(beam);
 
-    // 背后的全息大字
+    // 背后的大字招牌：白字深色粗描边
     this.holoTex = canvasTex(1024, 256, () => {});
-    this.holo = new THREE.Mesh(new THREE.PlaneGeometry(11, 2.75), glow({ map: this.holoTex, opacity: 0.85 }));
+    this.holo = new THREE.Mesh(new THREE.PlaneGeometry(11, 2.75), basic({ map: this.holoTex, transparent: true, depthWrite: false }));
     this.holo.position.set(0, 3.7, -7.5);
     g.add(this.holo);
 
@@ -201,7 +229,7 @@ export class Showroom {
     this.turn.position.y = STAGE_TOP;
     g.add(this.turn);
     // 脚下一团软阴影，顺着装备的方向拉长，跟着角色一起转（展厅里不用实时阴影）
-    const shadow = basic({ map: glowTexture(), color: 0x040a26, transparent: true, opacity: 0.7, depthWrite: false });
+    const shadow = basic({ map: glowTexture(), color: 0x1e2a5a, transparent: true, opacity: 0.4, depthWrite: false });
     this.turn.add(flat(new THREE.PlaneGeometry(2.7, 3.9), shadow, 0.008));
 
     // 只摆装备时的支架：往镜头倾，里面一层跟着转台转
@@ -257,20 +285,17 @@ export class Showroom {
     g.save();
     g.translate(w / 2, h / 2 + 8);
     g.scale(k, 1);
-    const fill = g.createLinearGradient(0, -90, 0, 90);
-    fill.addColorStop(0, 'rgba(120, 220, 255, 0.55)');
-    fill.addColorStop(1, 'rgba(60, 120, 255, 0.25)');
-    g.fillStyle = fill;
-    g.fillText(text, 0, 0);
-    g.lineWidth = 4;
-    g.strokeStyle = 'rgba(170, 235, 255, 0.95)';
+    // 先压一层往下错开的深色字当厚度，再描粗边、填白字
+    g.lineJoin = 'round';
+    g.fillStyle = '#1e2a5a';
+    g.strokeStyle = '#1e2a5a';
+    g.lineWidth = 22;
+    g.strokeText(text, 0, 12);
+    g.fillText(text, 0, 12);
     g.strokeText(text, 0, 0);
+    g.fillStyle = '#ffffff';
+    g.fillText(text, 0, 0);
     g.restore();
-    // 横向扫描线：每隔几行擦掉一条，像全息投影
-    g.globalCompositeOperation = 'destination-out';
-    g.fillStyle = 'rgba(0, 0, 0, 0.55)';
-    for (let y = 0; y < h; y += 9) g.fillRect(0, y, w, 3);
-    g.globalCompositeOperation = 'source-over';
     this.holoTex.needsUpdate = true;
   }
 
@@ -299,7 +324,7 @@ export class Showroom {
       if (this.skier) this.skier.update(dt, { grounded: true, speed: 0, steer: Math.sin(t * 0.7) * 0.16 });
       this.turn.rotation.y = (WARDROBE_ANGLE[this.view] ?? FACE) + this.yaw + Math.sin(t * 0.4) * 0.1;
     }
-    this.holo.material.opacity = 0.8 + Math.sin(t * 2.1) * 0.06 + (Math.sin(t * 23) > 0.96 ? -0.25 : 0);
-    this.ring.material.opacity = 0.7 + Math.sin(t * 1.6) * 0.25;
+    this.holo.position.y = 3.7 + Math.sin(t * 1.2) * 0.06;
+    this.ring.material.opacity = 0.65 + Math.sin(t * 1.6) * 0.25;
   }
 }

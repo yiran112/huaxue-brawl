@@ -2,8 +2,7 @@ import './ranked.css';
 import { FIRST_WIN_BONUS, RANK_MODES, TIERS } from '../rank.js';
 import { $, esc } from './common.js';
 import { pageTop } from './page-top.js';
-import { drawRankCrest, rankedState, RANK_ART_SEED, RANK_COLORS, RANK_MODE_SUMMARY, RANK_RULES, RANK_SECTIONS } from './ranked-state.js';
-import { trackArt } from './trackArt.js';
+import { drawRankCrest, rankedState, RANK_COLORS, RANK_MODE_SUMMARY, RANK_RULES, RANK_SECTIONS } from './ranked-state.js';
 
 function tiers(view) {
   return `<section class="ranked-tiers"><h2>段位一览</h2><div>${TIERS.map((tier, i) => `<article class="${i === view.index ? 'current' : ''}">
@@ -32,7 +31,7 @@ export const rankedMethods = {
         <article><div><b>本赛季</b><span>生涯 ${view.wins} 胜 / ${view.games} 场</span></div><strong>${games} <small>场</small></strong></article>
       </aside>`;
     return `<section class="ranked-screen">
-      <div class="ranked-art" aria-hidden="true">${trackArt('night', RANK_ART_SEED)}</div>
+      <div class="ranked-art" aria-hidden="true"></div>
       <header class="ptop ranked-head">${pageTop('排位赛', g.profile.coins, { meta: { title: season, detail: `${dates} · ${left}` } })}</header>
       <nav class="ranked-nav side-nav" aria-label="排位赛导航">${nav}<button data-act="rankBoard">段位榜 ›</button></nav>
       ${body}

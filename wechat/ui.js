@@ -10,11 +10,15 @@ import { ModelPreviews } from './model-previews.js';
 import { screenQuad } from './display.js';
 import { fallbackIconGlyph, gameIconImage, iconRuns, iconToken, rarityLetter } from '../src/icon-art.js';
 
+// 和 paint.js 的派对配色一致：默认面板是白色，正文深蓝
 const COLORS = {
-  panel: 'rgba(11,21,48,.88)',
-  line: 'rgba(255,255,255,.17)',
-  pale: '#d1d9ee',
+  panel: '#ffffff',
+  line: null,
+  ink: '#1e2a5a',
+  ink2: '#3a4470',
+  ink3: '#7a86a8',
 };
+const PARTS = '{{icon:parts}}';
 
 function runWidth(context, run, size) {
   if (typeof run === 'string') return context.measureText(run).width;
@@ -123,9 +127,18 @@ export class MiniUI {
       drawAccount(this);
     }
     if (this.notice && this.notice.until > now) {
+      // 提示条：红色（出错）/ 绿色糖果胶囊，白字描边
       const w = Math.min(440, this.r - this.l);
-      this.panel((this.w - w) / 2, this.t + 113, w, 40, this.notice.bad ? '#d9384f' : '#2fae5a', 12, null);
-      this.text(this.notice.text, this.w / 2, this.t + 133, { center: true, bold: true, size: 16, max: w - 20 });
+      const x = (this.w - w) / 2, y = this.t + 113;
+      this.panel(x - 3, y, w + 6, 46, COLORS.ink, 23, null);
+      this.panel(x - 3, y - 3, w + 6, 46, COLORS.ink, 23, null);
+      this.panel(x, y, w, 40, '#fff', 20, null);
+      const [top, bottom] = this.notice.bad ? ['#ff8291', '#ff4d64'] : ['#5fe39b', '#22b965'];
+      const fill = this.ctx.createLinearGradient(0, y + 3, 0, y + 37);
+      fill.addColorStop(0, top);
+      fill.addColorStop(1, bottom);
+      this.panel(x + 3, y + 3, w - 6, 34, fill, 17, null);
+      this.text(this.notice.text, this.w / 2, y + 20, { center: true, bold: true, size: 16, max: w - 26, outline: true });
     } else this.notice = null;
     this.texture.needsUpdate = true;
     this.renderOverlay();
@@ -166,12 +179,41 @@ export class MiniUI {
     }
   }
 
-  font(size, bold = false, italic = false) {
-    return `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${size}px "Microsoft YaHei", "PingFang SC", sans-serif`;
+  // 派对风不用斜体，旧调用传进来的 italic 直接忽略
+  font(size, bold = false) {
+    return `${bold ? 'bold ' : ''}${size}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+  }
+
+  // 改装币：紫色六边形里一个 T，和网页 .tcn 一样
+  partsIcon(x, y, size) {
+    const c = this.ctx;
+    const w = size * 1.12, h = size;
+    const left = x + (size - w) / 2;
+    c.save();
+    c.beginPath();
+    c.moveTo(left + w * .25, y);
+    c.lineTo(left + w * .75, y);
+    c.lineTo(left + w, y + h / 2);
+    c.lineTo(left + w * .75, y + h);
+    c.lineTo(left + w * .25, y + h);
+    c.lineTo(left, y + h / 2);
+    c.closePath();
+    const fill = c.createLinearGradient(left, y, left + w * .4, y + h);
+    fill.addColorStop(0, '#c3a2ff');
+    fill.addColorStop(1, '#6b3df0');
+    c.fillStyle = fill;
+    c.fill();
+    c.font = this.font(size * .62, true);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#fff';
+    c.fillText('T', left + w / 2, y + h / 2 + size * .04);
+    c.restore();
   }
 
   icon(id, x, y, width, height = width) {
     const c = this.ctx;
+    if (id === 'parts') return this.partsIcon(x, y, Math.min(width, height));
     if (!this.undrawableIcons.has(id)) {
       const image = gameIconImage(id, this.redrawIcons);
       if (image) {
@@ -190,28 +232,36 @@ export class MiniUI {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = '#fff';
-    c.strokeStyle = '#0b1530';
+    c.strokeStyle = COLORS.ink;
     c.lineWidth = 2;
     c.strokeText(glyph, x + width / 2, y + height / 2, width);
     c.fillText(glyph, x + width / 2, y + height / 2, width);
     c.restore();
   }
 
-  text(value, x, y, { size = 17, color = '#fff', bold = false, italic = false, center = false, right = false, max = this.r - this.l, outline = false } = {}) {
+  // outline：字外面一圈深色粗描边，再往下压一层同色硬投影（网页的 --tx）；也可以直接传描边颜色
+  text(value, x, y, { size = 17, color = '#fff', bold = false, center = false, right = false, max = this.r - this.l, outline = false } = {}) {
     const c = this.ctx;
-    c.font = this.font(size, bold, italic);
+    c.font = this.font(size, bold);
     c.textAlign = center ? 'center' : right ? 'right' : 'left';
     c.textBaseline = 'middle';
-    const text = String(value);
+    const text = String(value).replace(/⬢/g, PARTS);
     const runs = iconRuns(text);
+    const lineW = Math.max(2.4, Math.min(size * .19, 4 + size * .06));
+    // 小字只留很浅的下压，不然笔画会糊在一起
+    const drop = size >= 14 ? lineW * .75 + size * .02 : lineW * .35;
     if (outline) {
-      c.lineWidth = Math.max(2, size / 8);
-      c.strokeStyle = '#0b1530';
+      c.lineWidth = lineW;
+      c.strokeStyle = typeof outline === 'string' ? outline : COLORS.ink;
       c.lineJoin = 'round';
     }
     c.fillStyle = color;
+    const stroke = (part, left, w) => {
+      c.strokeText(part, left, y + drop, w);
+      c.strokeText(part, left, y, w);
+    };
     if (!runs) {
-      if (outline) c.strokeText(text, x, y, max);
+      if (outline) stroke(text, x, max);
       c.fillText(text, x, y, max);
       return;
     }
@@ -224,14 +274,14 @@ export class MiniUI {
     for (const [i, run] of runs.entries()) {
       const width = widths[i] * scale;
       if (typeof run === 'string') {
-        if (outline) c.strokeText(run, left, y, width);
+        if (outline) stroke(run, left, width);
         c.fillText(run, left, y, width);
       } else this.icon(run.id, left, y - width / 2, width);
       left += width;
     }
   }
 
-  paragraph(value, x, y, width, { size = 15, color = COLORS.pale, lines = 3, bold = false, center = false } = {}) {
+  paragraph(value, x, y, width, { size = 15, color = COLORS.ink2, lines = 3, bold = false, center = false } = {}) {
     this.ctx.font = this.font(size, bold);
     const rows = [[]];
     const runs = iconRuns(value);
@@ -255,12 +305,25 @@ export class MiniUI {
     return rows.length * (size + 6);
   }
 
+  // 糖果按钮：深色描边和硬投影，主按钮黄色、普通白色、选中天蓝；按住时往下压
   button(label, x, y, w, h, action, { primary = false, active = false, control = '', disabled = false, size = 17 } = {}) {
     const held = control && this.game.touch?.pressed(control);
-    this.panel(x, y + 4, w, h, primary ? '#a11a3e' : '#18265a', 14, null);
-    this.panel(x, y, w, h, held ? '#4f7bff' : primary ? '#ff3d6e' : active ? '#4f7bff' : '#2f4a9c', 14, null);
-    this.text(label, x + w / 2, y + h / 2 + 1, {
-      center: true, size, bold: true, italic: primary, color: disabled ? COLORS.pale : '#fff', max: w - 12,
+    const c = this.ctx;
+    const r = Math.min(16, h / 2.6);
+    const sink = held ? 3 : 0;
+    this.panel(x - 2.5, y - 2.5 + 5, w + 5, h + 5, COLORS.ink, r + 2.5, null);
+    this.panel(x - 2.5, y - 2.5 + sink, w + 5, h + 5, COLORS.ink, r + 2.5, null);
+    this.panel(x, y + sink, w, h, '#fff', r, null);
+    const colors = disabled ? ['#eef2f8', '#cfd8e6'] : primary ? ['#fff27e', '#ffe14d', '#ffb400']
+      : active || held ? ['#6fb2ff', '#3d8bff', '#2f6be8'] : ['#ffffff', '#ffffff', '#dfeaff'];
+    const fill = c.createLinearGradient(0, y + sink + 3, 0, y + sink + h - 3);
+    colors.forEach((color, i) => fill.addColorStop(i / (colors.length - 1), color));
+    this.panel(x + 3, y + sink + 3, w - 6, h - 6, fill, Math.max(2, r - 3), null);
+    if (!disabled) this.panel(x + 7, y + sink + 5, w - 14, Math.min(h * .36, 14), 'rgba(255,255,255,.35)', Math.max(2, r - 6), null);
+    const blue = (active || held) && !primary && !disabled;
+    this.text(label, x + w / 2, y + sink + h / 2 + 1, {
+      center: true, size, bold: true, max: w - 14, outline: blue,
+      color: disabled ? COLORS.ink3 : primary ? '#5a2e00' : blue ? '#fff' : COLORS.ink,
     });
     if (!disabled && (action || control)) this.addHit({ x, y, w, h, label, action, control, primary });
   }
@@ -298,8 +361,8 @@ export class MiniUI {
     const length = horizontal ? box.w : box.h;
     const thumb = Math.max(18, length * length / content);
     const start = (length - thumb) * offset / max;
-    if (horizontal) this.panel(box.x + start, box.y + box.h - 4, thumb, 4, 'rgba(255,255,255,.34)', 2, null);
-    else this.panel(box.x + box.w - 5, box.y + start, 5, thumb, 'rgba(255,255,255,.34)', 3, null);
+    if (horizontal) this.panel(box.x + start, box.y + box.h - 4, thumb, 4, 'rgba(61,139,255,.55)', 2, null);
+    else this.panel(box.x + box.w - 5, box.y + start, 5, thumb, 'rgba(61,139,255,.55)', 3, null);
   }
 
   gestureAt(x, y) {

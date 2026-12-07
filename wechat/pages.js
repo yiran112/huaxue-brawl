@@ -4,7 +4,10 @@ import { clamp, fmtTime } from '../src/util.js';
 import { drawHall, drawHome, drawModePicker, drawRoom, drawTrackMenu, taskResetText } from './lobby-ui.js';
 import { drawRankMenu } from './ranked-ui.js';
 import { drawShowroom } from './showroom-ui.js';
-import { card, chip, gradient, hit, meter, pageHeader, scrim, GOLD, NAVY, PALE, ribbon } from './paint.js';
+import {
+  candy, chip, dots, gradient, iconBadge, measure, meter, pageHeader, ribbon, scrim, section, sheet, skyPage, toggle, well,
+  GRAPE, INK, INK2, INK3, ORANGE, SKY, WELL, WELL2,
+} from './paint.js';
 import { sideNavPanel, sideNavRow } from './side-nav.js';
 
 const SETTINGS = [
@@ -38,34 +41,36 @@ export function drawMenu(ui) {
   const inRankQueue = ui.tab === 'race' && (ui.panelPage || ui.racePick) === 'rank' && ui.game.rankMode;
   if (ui.queue && !inRankQueue && (ui.tab !== 'race' || ui.panelPage || ui.racePick !== 'home')) {
     const g = ui.game;
+    // 排队中：页面顶上一条橙色糖果胶囊，右边白色「取消」
     const x = ui.w / 2 - 139, y = ui.t + 6;
-    card(ui, { x, y, w: 278, h: 34 }, ['#ffb03a', '#ff5a2a'], { radius: 18, stroke: '#ffd9a0', width: 2, shadow: 4 });
-    ui.text(ui.queue.info || ui.queue.label, x + 15, y + 17, { size: 14, bold: true, max: 177 });
-    chip(ui, '取消', { x: x + 210, y: y + 2, w: 65, h: 30 }, () => g.cancelMatch(), { size: 14, radius: 17 });
+    candy(ui, { x, y, w: 278, h: 36 }, ['#ffb03a', '#ff6a2a'], { radius: 18, border: '#ffe0b8', bw: 3, ink: 2.5, drop: 4 });
+    ui.text(ui.queue.info || ui.queue.label, x + 16, y + 18, { size: 14, bold: true, max: 177, outline: '#6a2200' });
+    chip(ui, '取消', { x: x + 212, y: y + 5, w: 58, h: 26 }, () => g.cancelMatch(), { size: 13, radius: 13, color: INK, ring: 2 });
   }
 }
 
+// 设置的一项：浅蓝凹槽，左边黄点和名字，右边一排胶囊（选中是天蓝色）
 function optionGroup(ui, box, title, options, selected, apply) {
   const { x, y, w, h } = box;
-  ui.panel(x, y, w, h, 'rgba(255,255,255,.075)', 12, null);
-  ui.panel(x + 16, y + 19, 8, 8, GOLD, 4, null);
-  ui.paragraph(title, x + 32, y + 23, Math.min(w * .29, 220), { size: 15, color: '#fff', bold: true, lines: 2 });
+  well(ui, box, { radius: 16 });
+  ui.panel(x + 15, y + h / 2 - 6, 12, 12, INK, 6, null);
+  ui.panel(x + 17, y + h / 2 - 4, 8, 8, '#ffb400', 4, null);
+  ui.paragraph(title, x + 34, y + h / 2 - (measure(ui, title, 15) > Math.min(w * .29, 220) ? 10 : 0), Math.min(w * .29, 220),
+    { size: 15, color: INK, bold: true, lines: 2 });
   let left = x + Math.min(w * .34, 253);
   const available = x + w - 14;
-  const base = (available - left - (options.length - 1) * 6) / options.length;
+  const base = (available - left - (options.length - 1) * 8) / options.length;
   for (const [value, label] of options) {
-    const width = Math.min(base, Math.max(62, 21 + label.length * 13));
-    chip(ui, label, { x: left, y: y + 14, w: width, h: 34 }, () => apply(value), {
-      fill: value === selected ? gradient(ui.ctx, left, y, 0, h, '#ffe973', '#ffbd12') : '#ffffff1c',
-      color: value === selected ? NAVY : '#fff', size: 14,
-    });
-    left += width + 6;
+    const width = Math.min(base, Math.max(62, 26 + measure(ui, label, 14)));
+    toggle(ui, label, { x: left, y: y + (h - 32) / 2, w: width, h: 32 }, () => apply(value), value === selected, { size: 14, radius: 16 });
+    left += width + 8;
   }
 }
 
+// 说明条：奶油色底，灰蓝小字
 function note(ui, box, text) {
-  ui.panel(box.x, box.y, box.w, box.h, 'rgba(255,255,255,.052)', 10, null);
-  ui.paragraph(text, box.x + 14, box.y + 20, box.w - 28, { size: 13, color: PALE, lines: Math.max(1, Math.floor(box.h / 20)), bold: true });
+  ui.panel(box.x, box.y, box.w, box.h, '#fff7e6', 12, null);
+  ui.paragraph(text, box.x + 14, box.y + 20, box.w - 28, { size: 13, color: INK2, lines: Math.max(1, Math.floor(box.h / 20)), bold: true });
 }
 
 function drawSettings(ui) {
@@ -73,18 +78,19 @@ function drawSettings(ui) {
   const category = ui.panelPage || 'match';
   const active = SETTINGS.find(([key]) => key === category) || SETTINGS[0];
   const y = pageHeader(ui, '设置');
-  const x = ui.l, w = ui.r - x, h = ui.b - y;
-  card(ui, { x, y, w, h }, 'rgba(11,21,48,.95)', { radius: 21, stroke: '#ffffff45', shadow: 0 });
-  const rowH = Math.min(50, (h - 24) / SETTINGS.length);
-  const nav = sideNavPanel(ui, { x: x + 6, y: y + 6, w: 220, h: rowH * SETTINGS.length + 12 });
+  const w = Math.min(ui.r - ui.l, 1180), x = (ui.l + ui.r - w) / 2, h = ui.b - y;
+  const inner = sheet(ui, { x, y, w, h });
+  const rowH = Math.min(54, (h - 40) / SETTINGS.length);
+  const nav = sideNavPanel(ui, { x: inner.x + 10, y: inner.y + 10, w: 220, h: inner.h - 20 });
   SETTINGS.forEach(([key, icon, name, en], i) => {
-    const box = { ...nav, y: nav.y + i * rowH, h: rowH - 4 };
+    const box = { ...nav, y: nav.y + i * rowH, h: rowH - 6 };
     sideNavRow(ui, box, name, () => ui.page(key), { active: key === category, icon, detail: en });
   });
-  const body = { x: x + 255, y: y + 77, w: w - 280, h: h - 92 };
-  ui.text(`${active[1]}  ${active[2]}`, body.x, y + 38, { size: 24, bold: true });
-  ui.text(active[3], body.x + 59 + active[2].length * 24, y + 41, { size: 12, bold: true, color: PALE });
-  ui.panel(body.x, y + 61, body.w, 2, '#ffffff2c', 1, null);
+  const body = { x: inner.x + 250, y: inner.y + 70, w: inner.w - 268, h: inner.h - 80 };
+  ui.text(active[1], body.x + 12, inner.y + 32, { size: 24, center: true });
+  ui.text(active[2], body.x + 32, inner.y + 32, { size: 24, bold: true, color: INK });
+  ui.text(active[3], body.x + 44 + measure(ui, active[2], 24), inner.y + 35, { size: 12, bold: true, color: INK3 });
+  for (let dx = 0; dx < body.w; dx += 10) ui.panel(body.x + dx, inner.y + 56, 6, 3, WELL2, 1, null);
   const onOff = [[true, '开启'], [false, '关闭']];
   const mode = r.mode;
   let groups = [], notes = [], weapons = false;
@@ -122,7 +128,7 @@ function drawSettings(ui) {
   ui.scrollArea('settings-' + category, body, total, (offset) => {
     let yy = body.y - offset;
     for (const [key, title, values] of groups) {
-      optionGroup(ui, { x: body.x, y: yy, w: body.w, h: 61 }, title, values, key === 'mute' ? g.sfx.muted : r[key], (value) => {
+      optionGroup(ui, { x: body.x, y: yy, w: body.w, h: 58 }, title, values, key === 'mute' ? g.sfx.muted : r[key], (value) => {
         if (key === 'mute') {
           g.sfx.setMuted(value);
           wx.setStorageSync('huaxue_wechat_mute', value ? 1 : 0);
@@ -136,57 +142,69 @@ function drawSettings(ui) {
       yy += 55;
     }
     if (weapons) {
-      ui.text('武器池', body.x + 15, yy + 15, { size: 16, bold: true });
+      section(ui, '武器池', body.x + 2, yy + 15, '', { size: 16 });
       const cw = (body.w - 30) / 6;
       entries.forEach(([key, weapon], i) => {
         const banned = r.banned.includes(key);
-        chip(ui, weapon.icon + ' ' + weapon.name, { x: body.x + (i % 6) * (cw + 6), y: yy + 33 + Math.floor(i / 6) * 43, w: cw, h: 35 },
-          () => { g.toggleBan(key); ui.invalidate(); }, { fill: banned ? '#603242' : '#ffffff24', color: banned ? '#d8aab7' : '#fff', size: 13 });
+        const box = { x: body.x + (i % 6) * (cw + 6), y: yy + 33 + Math.floor(i / 6) * 43, w: cw, h: 35 };
+        ui.panel(box.x, box.y + 2, box.w, box.h, banned ? '#f3c4cc' : WELL2, 12, null);
+        chip(ui, weapon.icon + ' ' + weapon.name, box, () => { g.toggleBan(key); ui.invalidate(); },
+          { fill: banned ? '#ffe3e7' : '#fff', color: banned ? '#c0485c' : INK2, size: 13, radius: 12 });
       });
     }
   });
 }
 
-function taskHeader(ui, box, { name, title, countdown, count, colors, ink, labels }) {
+// 任务卡的彩色标题条：白圆点、白字描边的大标题、右上角白色计数胶囊，下面一条进度时间线
+function taskHeader(ui, box, { name, title, countdown, count, colors, lip, labels }) {
   const { x, y, w, h } = box;
-  card(ui, box, colors, { radius: 16, stroke: null, stripe: .18, shadow: 0 });
-  ui.text(name, x + 15, y + 15, { size: 12, bold: true, color: ink });
-  ui.text(title, x + 15, y + 39, { size: 24, bold: true, italic: true, color: ink });
-  ui.text(countdown, x + 73, y + 40, { size: 13, bold: true, color: ink, max: w - 89 });
-  chip(ui, count, { x: x + w - 146, y: y + 7, w: 134, h: 21 }, null, { fill: '#271c335c', size: 12, radius: 13 });
+  ui.panel(x, y, w, h, lip, 20, null);
+  ui.panel(x, y, w, h - 4, gradient(ui.ctx, 0, y, 0, h, ...colors), 20, null);
+  ui.panel(x, y + h - 24, w, 20, gradient(ui.ctx, 0, y + h - 24, 0, 20, colors[1], colors[1]), 0, null);
+  ui.panel(x, y + h - 4, w, 4, lip, 0, null);
+  dots(ui, { x, y, w, h: h - 4 }, { alpha: .14, radius: 20 });
+  ui.text(name, x + 16, y + 15, { size: 11, bold: true, outline: true });
+  ui.text(title, x + 16, y + 38, { size: 25, bold: true, outline: true });
+  ui.text(countdown, x + 22 + measure(ui, title, 25), y + 41, { size: 12, bold: true, outline: true, max: w - 180 });
+  const cw = Math.min(150, measure(ui, count, 12) + 24);
+  chip(ui, count, { x: x + w - cw - 14, y: y + 9, w: cw, h: 22 }, null, { fill: '#fff', color: INK, size: 12, radius: 11, ring: 2 });
   const timelineX = x + 34;
   const timelineW = w - 68;
-  const timelineY = y + h - 16;
-  ui.panel(timelineX, timelineY - 2, timelineW, 4, '#271c335c', 2, null);
+  const timelineY = y + h - 20;
+  ui.panel(timelineX, timelineY - 3, timelineW, 6, 'rgba(30,42,90,.35)', 3, null);
   labels.forEach((label, i) => {
-    const width = String(label).length > 2 ? 50 : 27;
+    const width = String(label).length > 2 ? 52 : 26;
     const cx = timelineX + timelineW * i / (labels.length - 1);
-    chip(ui, label, { x: cx - width / 2, y: timelineY - 11, w: width, h: 22 }, null, { fill: '#271c336b', size: 12, radius: 12 });
+    const last = i === labels.length - 1;
+    ui.panel(cx - width / 2 - 2, timelineY - 13, width + 4, 26, INK, 13, null);
+    ui.panel(cx - width / 2, timelineY - 11, width, 22, last ? 'rgba(30,42,90,.45)' : 'rgba(255,255,255,.22)', last ? 7 : 11, null);
+    ui.text(label, cx, timelineY, { size: 12, bold: true, center: true, outline: true, max: width - 4 });
   });
 }
 
-function taskRow(ui, box, { icon, title, desc, progress, ratio = 0, prize, status, openBoard }) {
+function taskRow(ui, box, { icon, title, desc, progress, ratio = 0, prize, status, openBoard, ring = '#a8d3ff' }) {
   const { x, y, w, h } = box;
   const top = y + (h - 64) / 2;
   const contentX = x + 56;
   const sideW = Math.min(128, w * .32);
   const sideX = x + w - sideW - 12;
   const contentW = sideX - contentX - 10;
-  ui.panel(x + 12, top + 15, 34, 34, '#ede6fb', 17, '#c6b2ef');
-  ui.text(icon, x + 29, top + 32, { size: 20, center: true });
-  ui.text(title, contentX, top + (desc ? 13 : 24), { size: 16, color: '#332d49', bold: true, max: contentW });
-  if (desc) ui.text(desc, contentX, top + 31, { size: 13, color: '#655f78', bold: true, max: contentW });
-  meter(ui, contentX, top + 43, contentW, 15, ratio, '#6b41cf', '#31294c');
-  ui.text(progress, contentX + contentW / 2, top + 51, { size: 12, bold: true, center: true, max: contentW - 8 });
+  ui.panel(x + 12, top + 14, 36, 36, ring, 18, null);
+  ui.panel(x + 14.5, top + 16.5, 31, 31, WELL, 15.5, null);
+  ui.text(icon, x + 30, top + 32, { size: 19, center: true });
+  ui.text(title, contentX, top + (desc ? 13 : 24), { size: 16, color: INK, bold: true, max: contentW });
+  if (desc) ui.text(desc, contentX, top + 31, { size: 12, color: INK3, bold: true, max: contentW });
+  meter(ui, contentX, top + 43, contentW, 15, ratio, SKY.slice(0, 2), INK);
+  ui.text(progress, contentX + contentW / 2, top + 51, { size: 11, bold: true, center: true, max: contentW - 8 });
   if (openBoard) {
-    chip(ui, '看榜单 ›', { x: sideX + sideW - 90, y: top + 16, w: 90, h: 32 }, openBoard, {
-      fill: '#e4edff', color: '#345fb8', radius: 14, size: 13,
+    chip(ui, '看榜单 ›', { x: sideX + sideW - 86, y: top + 17, w: 86, h: 28 }, openBoard, {
+      fill: '#e4f0ff', color: '#2f6be8', radius: 14, size: 13,
     });
   } else {
-    chip(ui, prize, { x: sideX, y: top + 9, w: sideW, h: 24 }, null, { fill: '#eee8f9', color: '#6738c9', size: 13, radius: 12 });
-    ui.text(status, sideX + sideW / 2, top + 47, { size: 12, color: '#716381', bold: true, center: true, max: sideW });
+    chip(ui, prize, { x: sideX, y: top + 8, w: sideW, h: 26 }, null, { fill: '#f1ecff', color: INK, size: 14, radius: 13 });
+    ui.text(status, sideX + sideW - 4, top + 48, { size: 11, color: INK3, bold: true, right: true, max: sideW });
   }
-  ui.panel(x + 12, y + h - 1, w - 24, 1, '#e9e5f0', 0, null);
+  for (let dx = 0; dx < w - 24; dx += 9) ui.panel(x + 12 + dx, y + h - 1, 5, 2, WELL2, 1, null);
 }
 
 function drawTasks(ui) {
@@ -205,7 +223,7 @@ function drawTasks(ui) {
     ['💥', '本周击飞', '', `${data.hits || 0} 次`, 'hits'],
     ['⏱', '计时赛最好成绩', '限固定赛道', data.ttTime ? fmtTime(data.ttTime) : '本周还没有成绩', 'tt'],
   ].map(([icon, title, desc, progress, key]) => ({
-    icon, title, desc, progress,
+    icon, title, desc, progress, ring: '#d3b8ff',
     openBoard: () => {
       ui.boardKey = key;
       ui.page('');
@@ -215,40 +233,42 @@ function drawTasks(ui) {
   const columns = [
     {
       rows: dailyRows, name: '每日任务', title: '今天', countdown: taskResetText(), count: `已完成 ${done} / ${tasks.length}`,
-      colors: ['#ffca58', '#e18815'], ink: '#422407', labels: [...tasks.map((_, i) => i + 1), '🎁'],
+      colors: ['#ffc35a', '#ff8a1f'], lip: '#c25400', labels: [...tasks.map((_, i) => i + 1), '🎁'],
       reward: '🏅  全勤奖励', detail: `❄ +${TASK_BONUS}  ⬢ +${TASK_BONUS_PARTS}`,
-      rewardFill: '#fff4d6', rewardStroke: '#edca73', rewardInk: '#755737',
+      rewardFill: '#fff4d6', rewardStroke: '#ffd98a', rewardInk: '#8a5200',
     },
     {
       rows: weeklyRows, name: `第 ${season.id} 赛季`, title: '本周', countdown: seasonLeftText(season.left),
       count: `我的积分 ${data.points || 0}${ui.game.account.ready ? '' : ' · 离线'}`,
-      colors: ['#9870dc', '#7044c6'], ink: '#fff', labels: ['前 50', '前 10', '前 3', '👑'],
+      colors: GRAPE, lip: '#5a2bc0', labels: ['前 50', '前 10', '前 3', '👑'],
       reward: '🏆  赛季奖励', detail: `第 1 名 ❄${seasonReward(1)}  ·  第 2–3 名 ❄${seasonReward(2)}  ·  第 4–10 名 ❄${seasonReward(4)}`,
-      rewardFill: '#eee6fc', rewardStroke: '#cdb4f8', rewardInk: '#664eb1',
+      rewardFill: '#f3ecff', rewardStroke: '#d3b8ff', rewardInk: '#5a2bc0',
     },
   ];
 
-  scrim(ui, 'rgba(14,20,52,.94)');
+  skyPage(ui);
   const y = pageHeader(ui, '任务', () => ui.page('')) + 1;
-  const width = Math.min(1080, ui.r - ui.l);
-  const area = { x: (ui.l + ui.r - width) / 2, y, w: width, h: ui.b - y };
-  const gap = 12;
+  const width = Math.min(1080, ui.r - ui.l - 8);
+  const area = { x: (ui.l + ui.r - width) / 2 - 4, y, w: width + 8, h: ui.b - y };
+  const gap = 18;
   const w = (width - gap) / 2;
-  const headerH = 86, rewardH = 58, inset = 10;
+  const headerH = 92, rewardH = 60, inset = 12;
   const rowCount = Math.max(dailyRows.length, weeklyRows.length);
-  const rowH = clamp(Math.floor((area.h - headerH - rewardH - inset * 2) / rowCount), 64, 74);
+  const rowH = clamp(Math.floor((area.h - headerH - rewardH - inset * 2 - 12) / rowCount), 64, 74);
   const contentH = headerH + rowH * rowCount + rewardH + inset * 2;
-  ui.scrollArea('tasks', area, contentH, (offset) => {
+  ui.scrollArea('tasks', area, contentH + 12, (offset) => {
     columns.forEach((column, i) => {
-      const x = area.x + i * (w + gap);
-      const top = area.y - offset;
-      ui.panel(x, top, w, contentH, '#fbfafc', 16, null);
-      taskHeader(ui, { x, y: top, w, h: headerH }, column);
-      column.rows.forEach((row, index) => taskRow(ui, { x, y: top + headerH + index * rowH, w, h: rowH }, row));
-      const rewardY = top + headerH + rowH * rowCount + inset;
-      ui.panel(x + 12, rewardY, w - 24, rewardH, column.rewardFill, 12, column.rewardStroke);
-      ui.text(column.reward, x + 25, rewardY + 18, { size: 16, bold: true, color: '#332d49' });
-      ui.text(column.detail, x + 25, rewardY + 39, { size: 13, bold: true, color: column.rewardInk, max: w - 50 });
+      const x = area.x + 4 + i * (w + gap);
+      const top = area.y + 3 - offset;
+      // 白色糖果卡：白边、深色描边、底下压一层硬投影
+      const inner = candy(ui, { x, y: top, w, h: contentH }, '#fff', { radius: 24, bw: 4, ink: 3, drop: 6 });
+      taskHeader(ui, { x: inner.x, y: inner.y, w: inner.w, h: headerH }, column);
+      column.rows.forEach((row, index) => taskRow(ui, { x: inner.x, y: inner.y + headerH + index * rowH, w: inner.w, h: rowH }, row));
+      const rewardY = inner.y + headerH + rowH * rowCount + inset - 4;
+      ui.panel(x + 14, rewardY, w - 28, rewardH, column.rewardStroke, 16, null);
+      ui.panel(x + 16.5, rewardY + 2.5, w - 33, rewardH - 5, column.rewardFill, 14, null);
+      ui.text(column.reward, x + 28, rewardY + 20, { size: 16, bold: true, color: INK });
+      ui.text(column.detail, x + 28, rewardY + 41, { size: 13, bold: true, color: column.rewardInk, max: w - 56 });
     });
   });
 }
@@ -260,18 +280,21 @@ export function drawMatch(ui) {
   const x = ui.l, w = Math.min(440, ui.r - x);
   const players = info.players || [];
   const h = Math.min(ui.b - y, 176 + Math.max(players.length, info.max || 0) * 31);
-  card(ui, { x, y, w, h }, 'rgba(11,21,48,.87)', { radius: 21, stroke: '#ffffff55', shadow: 3 });
+  sheet(ui, { x, y, w, h });
   const status = info.status || `${players.length} / ${info.max || 8} 人${ui.matchSeconds ? ` · ${ui.matchSeconds} 秒` : ''}`;
-  ui.text(status, x + 22, y + 28, { bold: true, size: 17, color: info.error ? '#ff5a6a' : GOLD, max: w - 48 });
-  const list = { x: x + 22, y: y + 51, w: w - 44, h: h - 126 };
-  ui.scrollArea('match', list, (info.max || players.length) * 30, (offset) => {
+  ui.text(status, x + 22, y + 30, { bold: true, size: 17, color: info.error ? '#e0475e' : '#ff8a1f', max: w - 48 });
+  const list = { x: x + 20, y: y + 52, w: w - 40, h: h - 126 };
+  ui.scrollArea('match', list, (info.max || players.length) * 31, (offset) => {
     for (let i = 0; i < (info.max || players.length); i++) {
       const p = players[i];
-      const yy = list.y + i * 30 - offset;
+      const yy = list.y + i * 31 - offset;
       const me = p && p.id === info.me;
-      ui.panel(list.x, yy, list.w, 27, me ? GOLD : '#ffffff19', 10, null);
-      ui.text(p ? p.name + (me ? '（你）' : '') : '等待玩家加入…', list.x + 13, yy + 14, {
-        bold: !!p, size: 14, color: me ? NAVY : p ? '#fff' : PALE, max: list.w - 24,
+      if (me) {
+        ui.panel(list.x, yy, list.w, 27, '#d27a00', 12, null);
+        ui.panel(list.x, yy, list.w, 25, gradient(ui.ctx, 0, yy, 0, 27, '#fff3a6', '#ffd23c'), 12, null);
+      } else well(ui, { x: list.x, y: yy, w: list.w, h: 25 }, { radius: 12 });
+      ui.text(p ? p.name + (me ? '（你）' : '') : '等待玩家加入…', list.x + 13, yy + 13, {
+        bold: !!p, size: 14, color: me ? '#5a2e00' : p ? INK : INK3, max: list.w - 24,
       });
     }
   });
@@ -285,13 +308,21 @@ export function drawAccount(ui) {
   const g = ui.game;
   const account = g.account;
   const w = Math.min(465, ui.r - ui.l);
-  scrim(ui, 'rgba(11,21,48,.57)');
+  scrim(ui, 'rgba(30,42,90,.45)');
   const x = (ui.w - w) / 2, y = (ui.h - 235) / 2;
-  card(ui, { x, y, w, h: 235 }, 'rgba(11,21,48,.97)', { radius: 21, stroke: '#ffffff60', shadow: 0 });
-  ui.text('个人资料', x + 20, y + 34, { size: 27, bold: true, italic: true, color: GOLD });
-  chip(ui, '✕', { x: x + w - 51, y: y + 14, w: 35, h: 35 }, () => account.hide(), { active: true, radius: 18 });
-  ui.text(`Lv.${g.profile.level} · ${g.playerName}`, x + 21, y + 78, { bold: true, size: 17 });
-  ui.text(account.ready ? '已连接云存档' : '进度保存在本机', x + 21, y + 105, { color: PALE, size: 13 });
+  // 白色弹窗：天蓝标题条，右上角白色圆形关闭键
+  const inner = candy(ui, { x, y, w, h: 235 }, ['#ffffff', '#f3f8ff'], { radius: 24, bw: 4, ink: 3, drop: 6 });
+  ui.panel(inner.x, inner.y, inner.w, 58, '#1f4fb8', 20, null);
+  ui.panel(inner.x, inner.y, inner.w, 55, gradient(ui.ctx, 0, inner.y, 0, 55, '#6fb2ff', '#3d8bff'), 20, null);
+  ui.panel(inner.x, inner.y + 34, inner.w, 21, '#3d8bff', 0, null);
+  ui.panel(inner.x, inner.y + 55, inner.w, 3, '#1f4fb8', 0, null);
+  dots(ui, { x: inner.x, y: inner.y, w: inner.w, h: 55 }, { alpha: .16, radius: 20 });
+  ui.text('个人资料', x + 22, y + 32, { size: 25, bold: true, outline: true });
+  iconBadge(ui, x + w - 34, y + 31, 16, '', { drop: 3 });
+  ui.text('✕', x + w - 34, y + 31, { size: 17, bold: true, center: true, color: INK });
+  ui.addHit({ x: x + w - 56, y: y + 9, w: 44, h: 44, label: '✕', action: () => account.hide() });
+  ui.text(`Lv.${g.profile.level} · ${g.playerName}`, x + 22, y + 84, { bold: true, size: 17, color: INK });
+  ui.text(account.ready ? '已连接云存档' : '进度保存在本机', x + 22, y + 110, { color: INK3, bold: true, size: 13 });
   const rename = () => wx.showModal({ title: '修改昵称', editable: true, placeholderText: '2–12 位中文、字母或数字',
     success: ({ confirm, content }) => {
       if (!confirm) return;

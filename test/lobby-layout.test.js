@@ -135,7 +135,7 @@ test('微信排位赛：共用页头保留赛季信息，返回依次回到总�
   };
   drawRankMenu(ui);
   const title = texts.find(({ text, y }) => text === '排位赛' && y < ui.t + 45);
-  assert.ok(title?.options.italic);
+  assert.ok(title?.options.bold);
   const season = texts.find(({ text }) => /^第 \d+ 赛季$/.test(text));
   assert.ok(season.x > title.x && season.options.max > 0);
   assert.ok(texts.some(({ text }) => text.includes('后结束')));

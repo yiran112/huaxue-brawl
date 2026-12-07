@@ -6,7 +6,10 @@ import { ACHIEVEMENTS, CUP_LV, STAT_LABELS } from '../src/profile.js';
 import { rarityIcon, rarityToken } from '../src/icon-art.js';
 import { CUPS } from '../src/tracks.js';
 import { SHOW, cosmeticOf } from '../src/ui/common.js';
-import { card, chip, gradient, hit, meter, pageHeader, scrim, GOLD, NAVY, PALE, ribbon } from './paint.js';
+import {
+  candy, chip, dots, gradient, hit, iconBadge, measure, meter, pageHeader, ribbon, scrim, section, sheet, toggle, well,
+  INK, INK2, INK3, MINT, SKY, SUN, SUN_INK, WELL, WELL2,
+} from './paint.js';
 import { sideNavPanel, sideNavRow } from './side-nav.js';
 import { drawWardrobe } from './wardrobe-ui.js';
 import { drawGarageCatalog } from './garage-catalog-ui.js';
@@ -35,7 +38,8 @@ function showroom(ui, render) {
   const shop = ui.tab === 'shop';
   const current = subOf(ui);
   const career = ui.tab === 'growth' && current !== 'home';
-  scrim(ui, gradient(ui.ctx, 0, 0, w, 0, 'rgba(3,8,28,.67)', 'rgba(3,8,28,0)', 'rgba(3,8,28,.24)'));
+  // 展厅本身是亮色的派对房间，顶上只压一层很淡的白色，让页头更清楚
+  scrim(ui, gradient(ui.ctx, 0, 0, 0, ui.h * .2, 'rgba(255,255,255,.2)', 'rgba(255,255,255,0)'));
   const y = pageHeader(ui, TITLES[ui.tab], () => ui.back(), { parts: ui.tab === 'garage' });
   const rw = shop ? Math.min(w * .365, 640)
     : career ? Math.max(352, Math.min(440, (r - l) * .36))
@@ -43,9 +47,9 @@ function showroom(ui, render) {
   const x = r - rw;
   const items = SHOW[ui.tab].subs;
   const rowH = Math.min(50, (b - y - 12) / items.length);
-  const nav = sideNavPanel(ui, { x: l, y, w: Math.min(132, (r - l) * .19), h: items.length * rowH + 12 });
+  const nav = sideNavPanel(ui, { x: l, y, w: Math.min(132, (r - l) * .19), h: items.length * rowH + 14 }, { fill: '#fff' });
   items.forEach(([id, name, en], i) => {
-    const row = { ...nav, y: nav.y + i * rowH, h: rowH - 4 };
+    const row = { ...nav, y: nav.y + i * rowH, h: rowH - 6 };
     sideNavRow(ui, row, name, () => {
       ui.pendingBuy = null;
       ui.page(id);
@@ -60,34 +64,32 @@ function showroom(ui, render) {
   render(ui, { x, y, w: rw, h: b - y }, current, t, g);
 }
 
-function section(ui, label, x, y, note = '') {
-  ui.panel(x, y - 10, 4, 20, GOLD, 0, null);
-  ui.text(label, x + 14, y, { size: 15, bold: true });
-  if (note) ui.text(note, x + 17 + label.length * 15, y + 1, { size: 11, bold: true, color: '#b9c8eb' });
+// 彩色小标签：圆角胶囊，白字细描边
+function tag(ui, label, x, y, fill = '#8f9bb8', tier = '') {
+  const text = tier ? `${rarityToken(tier)} ${label}` : label;
+  const w = measure(ui, label, 11) + 20 + (tier ? 18 : 0);
+  chip(ui, text, { x, y, w, h: 22 }, null, { fill, color: '#fff', size: 11, radius: 11, outline: true });
+  return w + 6;
 }
 
-function tag(ui, label, x, y, fill = '#3a54a7', tier = '') {
-  const w = label.length * 11 + 17 + (tier ? 20 : 0);
-  chip(ui, tier ? `${rarityToken(tier)} ${label}` : label, { x, y, w, h: 22 }, null, { fill, size: 11, radius: 3 });
-  return w + 5;
-}
-
+// 右边信息面板：白板天蓝边，顶上一条天蓝色白圆点标题，左边白色方块里放图标
 function infoPanel(ui, box, { badge, small, title, side = '' }) {
   const { x, y, w, h } = box;
-  ui.panel(x, y, w, h, 'rgba(12,28,76,.85)', 6, '#416297');
-  ui.rounded(x + 1, y + 1, w - 2, h - 2, 5);
-  ui.ctx.save();
-  ui.ctx.clip();
-  ui.ctx.fillStyle = gradient(ui.ctx, x, y, w, 0, '#5b3fe0', '#2f6bff', '#1b3e8a');
-  ui.ctx.fillRect(x, y, w, 77);
-  ui.ctx.restore();
-  card(ui, { x: x + 14, y: y + 11, w: 56, h: 56 }, ['#fff', '#cfe0ff'], { radius: 8, shadow: 3, stroke: null });
-  ui.text(badge, x + 42, y + 39, { size: 27, center: true, bold: true, color: '#3a2fd0' });
-  ui.text(small, x + 82, y + 24, { size: 12, bold: true, color: PALE, max: w - 95 });
-  const sideW = side ? Math.min(87, side.length * 9 + 6) : 0;
-  ui.text(title, x + 82, y + 51, { size: 24, bold: true, max: w - 95 - sideW });
-  if (side) ui.text(side, x + w - 13, y + 44, { size: 12, bold: true, right: true, color: PALE, max: sideW });
-  return { x: x + 14, y: y + 86, w: w - 26, h: h - 96 };
+  const inner = sheet(ui, box, { radius: 20 });
+  const head = 74;
+  const blue = gradient(ui.ctx, 0, inner.y, 0, head, '#6fb2ff', '#3d8bff');
+  ui.panel(inner.x, inner.y, inner.w, head + 3, '#1f4fb8', 16, null);
+  ui.panel(inner.x, inner.y, inner.w, head, blue, 16, null);
+  ui.panel(inner.x, inner.y + head - 20, inner.w, 20, '#3d8bff', 0, null);
+  ui.panel(inner.x, inner.y + head, inner.w, 3, '#1f4fb8', 0, null);
+  dots(ui, { x: inner.x, y: inner.y, w: inner.w, h: head }, { alpha: .16, radius: 16 });
+  candy(ui, { x: inner.x + 12, y: inner.y + 10, w: 54, h: 54 }, ['#ffffff', '#e6f2ff'], { radius: 14, bw: 0, ink: 2.5, drop: 3 });
+  ui.text(badge, inner.x + 39, inner.y + 37, { size: 26, center: true, bold: true, color: '#3d8bff', max: 50 });
+  ui.text(small, inner.x + 78, inner.y + 22, { size: 12, bold: true, max: inner.w - 92, outline: true });
+  const sideW = side ? Math.min(92, measure(ui, side, 12) + 6) : 0;
+  ui.text(title, inner.x + 78, inner.y + 48, { size: 23, bold: true, max: inner.w - 92 - sideW, outline: true });
+  if (side) ui.text(side, inner.x + inner.w - 10, inner.y + 46, { size: 12, bold: true, right: true, max: sideW, outline: true });
+  return { x: x + 16, y: y + head + 16, w: w - 30, h: h - head - 24 };
 }
 
 function gearPick(ui, id, fromShop = false) {
@@ -117,21 +119,20 @@ function tryBuy(ui, unlock, key, equip) {
 function gearAttrs(ui, box, gear, id, p) {
   const { x, y, w } = box;
   section(ui, '装备特性', x, y + 12);
-  ui.panel(x, y + 31, w, 65, '#ffffff12', 6, null);
-  card(ui, { x: x + 10, y: y + 40, w: 46, h: 46 }, ['#a5b4cc', '#687998'], { stroke: null, radius: 8, shadow: 0 });
-  ui.text(gear.icon, x + 33, y + 62, { size: 26, center: true });
-  ui.ctx.font = ui.font(13);
-  const oneLine = ui.ctx.measureText(gear.desc).width <= w - 72;
-  ui.paragraph(gear.desc, x + 65, y + (oneLine ? 62 : 51), w - 72, { size: 13, color: '#fff', lines: 2 });
-  section(ui, '属性', x, y + 120);
+  well(ui, { x, y: y + 29, w, h: 66 }, { radius: 14 });
+  candy(ui, { x: x + 10, y: y + 39, w: 44, h: 44 }, ['#ffffff', '#dfe9f7'], { radius: 12, bw: 0, ink: 2, drop: 2 });
+  ui.text(gear.icon, x + 32, y + 61, { size: 26, center: true });
+  const oneLine = measure(ui, gear.desc, 13, false) <= w - 72;
+  ui.paragraph(gear.desc, x + 65, y + (oneLine ? 62 : 51), w - 72, { size: 13, color: INK2, bold: true, lines: 2 });
+  section(ui, '属性', x, y + 120, '绿色为改装加成');
   const stats = gearStats(id, p.up(id));
   STAT_KEYS.forEach((k, i) => {
     const yy = y + 148 + i * 24;
-    ui.text(STAT_NAMES[k], x, yy, { size: 13, bold: true, color: PALE });
-    meter(ui, x + 52, yy - 4, w - 86, 8, gear.stats[k] / STAT_MAX);
+    ui.text(STAT_NAMES[k], x, yy, { size: 13, bold: true, color: INK3 });
+    meter(ui, x + 52, yy - 4, w - 90, 8, gear.stats[k] / STAT_MAX);
     const plus = stats[k] - gear.stats[k];
-    if (plus > 0) ui.panel(x + 52 + (w - 86) * gear.stats[k] / STAT_MAX, yy - 4, (w - 86) * plus / STAT_MAX, 8, '#8dff6a', 2, null);
-    ui.text(stats[k].toFixed(1), x + w, yy, { size: 13, bold: true, right: true });
+    if (plus > 0) ui.panel(x + 52 + (w - 90) * gear.stats[k] / STAT_MAX, yy - 4, (w - 90) * plus / STAT_MAX, 8, MINT[1], 4, null);
+    ui.text(stats[k].toFixed(1), x + w, yy, { size: 13, bold: true, right: true, color: INK });
   });
 }
 
@@ -149,9 +150,9 @@ function garage(ui, panel) {
   const mods = UP_KEYS.reduce((sum, k) => sum + p.up(id)[k], 0);
   const body = infoPanel(ui, origin, { badge: gear.icon, small: `${rarityToken(gear.rarity)} ${rare.name} · ${equipped ? '使用中' : owned ? '已拥有' : st === 'buy' ? '可购买' : '未解锁'}`,
     title: gear.name, side: `改装 ${mods} / ${UP_KEYS.length * UP_MAX}` });
-  const x = body.x + tag(ui, rare.name, body.x, body.y, '#617197', gear.rarity);
+  const x = body.x + tag(ui, rare.name, body.x, body.y, '#8f9bb8', gear.rarity);
   const sorted = STAT_KEYS.slice().sort((a, b) => gear.stats[b] - gear.stats[a]);
-  tag(ui, gear.stats[sorted[0]] === gear.stats[sorted[4]] ? '各项均衡' : STAT_NAMES[sorted[0]] + '突出', x, body.y, '#d17a20');
+  tag(ui, gear.stats[sorted[0]] === gear.stats[sorted[4]] ? '各项均衡' : STAT_NAMES[sorted[0]] + '突出', x, body.y, '#ff8a1f');
   body.y += 37;
   body.h -= 37;
   ui.scrollArea('garage-info', body, 259, (offset) => gearAttrs(ui, { ...body, y: body.y - offset }, gear, id, p));
@@ -174,7 +175,9 @@ function garage(ui, panel) {
   const left = ui.l + 162;
   const right = panel.x - 14 - size;
   for (const [x, glyph, dir] of [[left, '‹', -1], [right, '›', 1]]) {
-    chip(ui, glyph, { x, y: cy - size / 2, w: size, h: size }, () => step(dir), { fill: 'rgba(12,28,76,.66)', radius: size / 2, size: 34 });
+    iconBadge(ui, x + size / 2, cy, size / 2 - 3, '', { drop: 4 });
+    ui.text(glyph, x + size / 2 - 1, cy - 2, { size: 34, center: true, bold: true, color: INK });
+    hit(ui, { x, y: cy - size / 2, w: size, h: size }, glyph, () => step(dir));
   }
 }
 
@@ -192,18 +195,22 @@ function levelStrip(ui, panel, p) {
   CUPS.forEach((cup, i) => add({ lv: CUP_LV[i] }, cup.icon, cup.name + '赛道'));
   const rows = [...items].sort((a, b) => a[0] - b[0]);
   const next = rows.find(([lv]) => lv > p.level)?.[0];
-  chip(ui, '等级奖励', { x: x + w / 2 - 47, y: y - 43, w: 94, h: 29 }, null, { fill: '#10275d', color: GOLD, radius: 18 });
-  ui.scrollArea('levels', { x, y: y - 11, w, h: 116 }, rows.length * 127, (offset) => rows.forEach(([lv, gifts], i) => {
-    const cell = { x: x + i * 127 - offset + 2, y, w: 115, h: 95 };
+  chip(ui, '等级奖励', { x: x + w / 2 - 47, y: y - 45, w: 94, h: 28 }, null, { fill: '#fff', color: INK, radius: 14, ring: 2.5, size: 14 });
+  ui.scrollArea('levels', { x, y: y - 14, w, h: 122 }, rows.length * 127 + 6, (offset) => rows.forEach(([lv, gifts], i) => {
+    const cell = { x: x + i * 127 - offset + 6, y, w: 113, h: 92 };
     if (cell.x + cell.w < x || cell.x > x + w) return;
-    card(ui, cell, lv === next ? ['#fff', '#f7f0c5'] : ['#edf2fc', '#d6deee'], { radius: 14, stroke: lv === next ? GOLD : null, width: 3, shadow: 4 });
-    chip(ui, `Lv.${lv}`, { x: cell.x + 36, y: cell.y - 10, w: 43, h: 19 }, null, {
-      fill: lv === next ? GOLD : NAVY, color: lv === next ? NAVY : GOLD, radius: 12, size: 11,
-    });
-    ui.text(gifts.slice(0, 2).map((v) => v.icon).join(''), cell.x + 57, cell.y + 34, { size: 27, center: true });
-    ui.text(gifts[0].name, cell.x + 57, cell.y + 63, { size: 13, bold: true, center: true, color: NAVY, max: 108 });
+    const now = lv === next;
+    if (i) ui.panel(cell.x - 13, cell.y + cell.h / 2 - 4, 12, 8, INK, 4, null);
+    if (now) ui.panel(cell.x - 7, cell.y - 7, cell.w + 14, cell.h + 14, 'rgba(255,225,77,.6)', 20, null);
+    candy(ui, cell, now ? ['#ffffff', '#fff6cf'] : ['#ffffff', '#e8f0fb'], { radius: 15, border: now ? '#ffe14d' : '#fff', bw: 3, ink: 2.5, drop: 4 });
+    const lw = 44;
+    ui.panel(cell.x + cell.w / 2 - lw / 2 - 2, cell.y - 11, lw + 4, 22, INK, 11, null);
+    ui.panel(cell.x + cell.w / 2 - lw / 2, cell.y - 9, lw, 18, now ? gradient(ui.ctx, 0, cell.y - 9, 0, 18, ...SUN) : INK, 9, null);
+    ui.text(`Lv.${lv}`, cell.x + cell.w / 2, cell.y, { size: 11, bold: true, center: true, color: now ? SUN_INK : '#ffe14d' });
+    ui.text(gifts.slice(0, 2).map((v) => v.icon).join(''), cell.x + cell.w / 2, cell.y + 33, { size: 27, center: true });
+    ui.text(gifts[0].name, cell.x + cell.w / 2, cell.y + 61, { size: 13, bold: true, center: true, color: INK, max: 104 });
     ui.text(gifts.length > 1 ? `等 ${gifts.length} 样` : gifts[0].buy ? '解锁后购买' : '直接解锁',
-      cell.x + 57, cell.y + 80, { size: 11, color: '#657595', bold: true, center: true });
+      cell.x + cell.w / 2, cell.y + 78, { size: 11, color: INK3, bold: true, center: true });
     hit(ui, cell, gifts[0].name, () => ui.toast(`Lv.${lv} · ${gifts.map((item) => item.name).join('、')}`));
   }), true);
 }
@@ -217,30 +224,31 @@ function growth(ui, panel, sub, _, g) {
   const s = p.data.stats;
   if (sub === 'home') {
     const tasks = p.dailyTasks();
-    meter(ui, body.x, body.y + 5, body.w - 82, 8, info.need ? info.cur / info.need : 1, '#81ef97');
-    ui.text(`经验 ${info.cur} / ${info.need}`, body.x + body.w, body.y + 9, { size: 12, bold: true, color: PALE, right: true });
-    tag(ui, `成就 ${Object.keys(p.data.ach).length} / ${ACHIEVEMENTS.length}`, body.x, body.y + 26, '#d17a20');
-    tag(ui, `今日任务 ${tasks.filter((t) => t.done).length} / ${tasks.length}`, body.x + 90, body.y + 26);
-    section(ui, '称号', body.x, body.y + 73, '达成成就解锁');
+    meter(ui, body.x, body.y + 5, body.w - 92, 9, info.need ? info.cur / info.need : 1);
+    ui.text(`经验 ${info.cur} / ${info.need}`, body.x + body.w, body.y + 9, { size: 12, bold: true, color: INK3, right: true });
+    const first = tag(ui, `成就 ${Object.keys(p.data.ach).length} / ${ACHIEVEMENTS.length}`, body.x, body.y + 24, '#ff8a1f');
+    tag(ui, `今日任务 ${tasks.filter((t) => t.done).length} / ${tasks.length}`, body.x + first, body.y + 24, '#3d8bff');
+    section(ui, '称号', body.x, body.y + 73, '来自成就');
     let tx = body.x;
     for (const title of ['', ...p.titles()].slice(0, 3)) {
-      const w = Math.max(37, title.length * 13 + 15);
-      chip(ui, title || '无', { x: tx, y: body.y + 91, w, h: 31 }, () => { p.setTitle(title); ui.invalidate(); },
-        { fill: p.data.title === title ? '#4f7bff' : '#ffffff16', size: 13 });
-      tx += w + 5;
+      const w = Math.max(40, measure(ui, title || '无', 13) + 24);
+      toggle(ui, title || '无', { x: tx, y: body.y + 90, w, h: 30 }, () => { p.setTitle(title); ui.invalidate(); },
+        p.data.title === title, { size: 13, radius: 15, base: WELL });
+      tx += w + 7;
     }
+    if (!p.titles().length) ui.text('还没有称号', tx + 4, body.y + 105, { size: 12, bold: true, color: INK3 });
     section(ui, '生涯速览', body.x, body.y + 149);
     const items = [['🏁', s.races, '比赛'], ['🏅', s.wins, '冠军'], ['🥈', s.podiums, '前三名'],
       ['💥', s.hits, '击飞'], ['🚀', Math.round(s.maxSpeed || 0), '最高时速'], ['🎖️', p.rankView().name, '段位']];
     const cell = (body.w - 12) / 3;
     items.forEach(([icon, value, label], i) => {
       const x = body.x + (i % 3) * (cell + 6);
-      const y = body.y + 167 + Math.floor(i / 3) * 80;
-      ui.panel(x, y, cell, 72, '#ffffff13', 6, '#516fa5');
+      const y = body.y + 166 + Math.floor(i / 3) * 80;
+      well(ui, { x, y, w: cell, h: 72 }, { radius: 14 });
       const cx = x + cell / 2;
-      ui.text(icon, cx, y + 18, { size: 18, center: true });
-      ui.text(value || '0', cx, y + 41, { size: 17, color: GOLD, bold: true, italic: true, center: true, max: cell - 5 });
-      ui.text(label, cx, y + 60, { size: 12, color: PALE, bold: true, center: true });
+      ui.text(icon, cx, y + 17, { size: 18, center: true });
+      ui.text(value || '0', cx, y + 40, { size: 19, color: '#ff8a1f', bold: true, center: true, max: cell - 8 });
+      ui.text(label, cx, y + 60, { size: 12, color: INK3, bold: true, center: true });
     });
     levelStrip(ui, panel, p);
   } else {
@@ -264,20 +272,25 @@ function growth(ui, panel, sub, _, g) {
       const cx = x + width / 2;
       if (achievements) {
         const earned = !!p.data.ach[item.id];
-        ui.panel(x, y, width, height, earned ? '#314775' : '#202e56', 8, earned ? '#d7ac58' : '#436095');
+        if (earned) {
+          ui.panel(x, y, width, height, '#ffb400', 14, null);
+          ui.panel(x + 2.5, y + 2.5, width - 5, height - 5, gradient(ui.ctx, 0, y, 0, height, '#fffbe6', '#ffeeb0'), 12, null);
+        } else well(ui, { x, y, w: width, h: height - 2 }, { radius: 14 });
+        ui.ctx.globalAlpha = earned ? 1 : .55;
         ui.text(earned ? '🏅' : '🔒', cx, y + 16, { size: 19, center: true });
-        ui.text(item.name, cx, y + 38, { size: 14, bold: true, center: true, max: width - 10 });
+        ui.ctx.globalAlpha = 1;
+        ui.text(item.name, cx, y + 38, { size: 14, bold: true, center: true, color: earned ? INK : INK2, max: width - 10 });
         ui.text(earned ? item.title || '已达成' : '未达成', cx, y + 55,
-          { size: 12, bold: true, color: earned ? GOLD : PALE, center: true, max: width - 10 });
+          { size: 12, bold: true, color: earned ? '#d27a00' : INK3, center: true, max: width - 10 });
         hit(ui, { x, y, w: width, h: height }, item.name, () => { ui.achievement = item; ui.invalidate(); });
       } else {
         const [key, label] = item;
         const [name, unit] = label.split(/[（）]/);
         const value = +Number(s[key] || 0).toFixed(1);
-        ui.panel(x, y, width, height, '#213567', 8, '#466298');
-        ui.text(name, cx, y + height * .28, { size: 13, bold: true, center: true, color: PALE, max: width - 10 });
-        ui.text(unit ? `${value} ${unit}` : value, cx, y + height * .72,
-          { size: 17, bold: true, color: GOLD, center: true, max: width - 10 });
+        well(ui, { x, y, w: width, h: height - 2 }, { radius: 14 });
+        ui.text(name, cx, y + height * .28, { size: 13, bold: true, center: true, color: INK3, max: width - 10 });
+        ui.text(unit ? `${value} ${unit}` : value, cx, y + height * .7,
+          { size: 18, bold: true, color: '#ff8a1f', center: true, max: width - 10 });
       }
     }));
     if (ui.achievement) {
@@ -285,13 +298,18 @@ function growth(ui, panel, sub, _, g) {
       ui.hits = [];
       ui.gestures = [];
       ui.models = [];
-      scrim(ui, 'rgba(3,8,28,.7)');
+      scrim(ui, 'rgba(30,42,90,.45)');
       const x = ui.w / 2 - 200, y = ui.h / 2 - 110;
-      card(ui, { x, y, w: 400, h: 220 }, 'rgba(12,28,76,.98)', { stroke: '#7395df' });
-      ui.text(a.name, x + 23, y + 44, { color: GOLD, bold: true, size: 25 });
-      ui.paragraph(a.desc, x + 23, y + 86, 354, { size: 15 });
+      const inner = candy(ui, { x, y, w: 400, h: 220 }, ['#ffffff', '#f3f8ff'], { radius: 24, bw: 4, ink: 3, drop: 6 });
+      ui.panel(inner.x, inner.y, inner.w, 58, '#c25400', 20, null);
+      ui.panel(inner.x, inner.y, inner.w, 55, gradient(ui.ctx, 0, inner.y, 0, 55, '#ffc35a', '#ff8a1f'), 20, null);
+      ui.panel(inner.x, inner.y + 34, inner.w, 21, '#ff8a1f', 0, null);
+      ui.panel(inner.x, inner.y + 55, inner.w, 3, '#c25400', 0, null);
+      dots(ui, { x: inner.x, y: inner.y, w: inner.w, h: 55 }, { alpha: .16, radius: 20 });
+      ui.text(a.name, x + 23, y + 32, { bold: true, size: 24, outline: true, max: 354 });
+      ui.paragraph(a.desc, x + 23, y + 84, 354, { size: 15, color: INK, bold: true });
       ui.text([p.data.ach[a.id] ? '已达成' : '未达成', a.title && `称号「${a.title}」`].filter(Boolean).join(' · '),
-        x + 23, y + 119, { size: 14, color: PALE, max: 354 });
+        x + 23, y + 122, { size: 14, color: INK3, bold: true, max: 354 });
       if (a.title && p.data.ach[a.id]) ribbon(ui, '佩戴称号', { x: x + 22, y: y + 148, w: 173, h: 49 }, () => {
         p.setTitle(a.title); ui.achievement = null; ui.invalidate();
       }, { primary: true });
@@ -306,70 +324,83 @@ function shop(ui, panel, _, __, g) {
   const key = 'gear:' + id;
   const owned = p.gearOwned(id), canBuy = p.coins >= gear.unlock.cost;
   const { x, y, w, h } = panel;
-  ui.panel(x, y, w, h, 'rgba(12,28,76,.85)', 6, '#416297');
-  const list = { x: x + 15, y: y + 14, w: w - 30, h: h - 16 };
+  const inner = sheet(ui, panel, { radius: 20 });
+  const list = { x: inner.x + 10, y: inner.y + 8, w: inner.w - 18, h: inner.h - 12 };
   ui.scrollArea('shop', list, shopHeight, (offset) => {
     const sy = list.y - offset;
-    section(ui, '雪花补给箱', list.x, sy + 12);
-    tag(ui, `已收集 ${BOX_POOL.filter(({ key }) => p.boxOwned(key)).length} / ${BOX_POOL.length}`, list.x + list.w - 110, sy + 3);
-    card(ui, { x: list.x, y: sy + 29, w: list.w, h: 106 }, ['#ff4f95', '#ff9d60'], { stripe: .13, radius: 12, width: 2 });
-    ui.text('🎁', list.x + 40, sy + 77, { center: true, size: 44 });
-    const bx = list.x + 74;
-    ui.text('外观抽奖', bx, sy + 48, { size: 22, bold: true, italic: true, outline: true });
-    ui.text(`重复返还 ❄${BOX_REFUND}`, bx, sy + 68, { size: 12, bold: true, max: list.w - 86 });
+    section(ui, '雪花补给箱', list.x + 2, sy + 14);
+    const owned = `已收集 ${BOX_POOL.filter(({ key }) => p.boxOwned(key)).length} / ${BOX_POOL.length}`;
+    const ow = measure(ui, owned, 11) + 18;
+    chip(ui, owned, { x: list.x + list.w - ow - 8, y: sy + 4, w: ow, h: 20 }, null, { fill: WELL, color: INK2, size: 11, radius: 10 });
+    // 补给箱横幅：粉橙渐变加白圆点，左边礼盒，右边描边大字、概率和开箱按钮
+    const ban = { x: list.x + 3, y: sy + 31, w: list.w - 10, h: 104 };
+    const bi = candy(ui, ban, ['#ff4f9a', '#ff8a6a', '#ffb057'], { radius: 18, bw: 3, ink: 2.5, drop: 4, dots: .16 });
+    ui.panel(bi.x + 8, bi.y + 12, 64, 64, 'rgba(255,255,255,.35)', 32, null);
+    ui.text('🎁', bi.x + 40, bi.y + 46, { center: true, size: 44 });
+    const bx = bi.x + 82;
+    ui.text('外观抽奖', bx, bi.y + 20, { size: 21, bold: true, outline: true });
+    ui.text(`重复返还 ❄${BOX_REFUND}`, bx, bi.y + 42, { size: 11, bold: true, max: bi.w - 92, outline: true });
     const odds = Object.keys(BOX_WEIGHT).reverse().map((tier) => `${rarityToken(tier)} ${RARITY[tier].name} ${BOX_WEIGHT[tier]}%`).join('   ');
-    ui.text(odds, bx, sy + 84, { size: 11, bold: true, max: list.w - 86 });
-    ui.text(`❄ ${BOX_COST}`, list.x + list.w - 143, sy + 110, { size: 14, bold: true, right: true });
-    ribbon(ui, '开启', { x: list.x + list.w - 132, y: sy + 94, w: 120, h: 32 }, () => {
+    ui.text(odds, bx, bi.y + 60, { size: 11, bold: true, max: bi.w - 92, outline: true });
+    ribbon(ui, '开启', { x: bi.x + bi.w - 128, y: bi.y + bi.h - 38, w: 118, h: 32 }, () => {
       const item = p.openBox();
       if (!item) return ui.toast(p.boxDone() ? '补给箱外观已集齐' : '雪花币不足', true);
       ui.boxWin = item;
       const reward = cosmeticOf(item.key);
       g.setShow('SHOP', id, { [reward.slot]: reward.i });
       ui.invalidate();
-    }, { primary: true, muted: p.coins < BOX_COST || p.boxDone() });
-    const tileW = (list.w - SHELF_GAP * (SHELF_COLUMNS - 1)) / SHELF_COLUMNS;
+    }, { primary: true, muted: p.coins < BOX_COST || p.boxDone(), sub: `❄ ${BOX_COST}`, size: 15 });
+    const tileW = (list.w - 8 - SHELF_GAP * (SHELF_COLUMNS - 1)) / SHELF_COLUMNS;
     for (const shelf of SHELVES) {
       const shelfY = sy + shelf.y;
-      section(ui, `${RARITY[shelf.rarity].name}装备`, list.x, shelfY + 10);
+      section(ui, `${RARITY[shelf.rarity].name}装备`, list.x + 2, shelfY + 10);
       shelf.gear.forEach((key, i) => {
         const box = {
-          x: list.x + (i % SHELF_COLUMNS) * (tileW + SHELF_GAP),
+          x: list.x + 4 + (i % SHELF_COLUMNS) * (tileW + SHELF_GAP),
           y: shelfY + SHELF_HEADER + Math.floor(i / SHELF_COLUMNS) * (SHELF_TILE_HEIGHT + SHELF_GAP),
-          w: tileW, h: SHELF_TILE_HEIGHT,
+          w: tileW, h: SHELF_TILE_HEIGHT - 5,
         };
         if (box.y + box.h <= list.y || box.y >= list.y + list.h) return;
         const item = GEAR[key];
-        const modelH = 64;
+        const modelH = 58;
         const modelW = Math.min(box.w - 12, modelH * 5 / 3);
-        card(ui, box, ['#fff', '#e8eefb'], { radius: 10, stroke: key === id ? GOLD : '#a7c0ed', width: 2, shadow: 0 });
-        ui.icon(rarityIcon(item.rarity), box.x + 5, box.y + 3, 28);
-        ui.text(item.name, box.x + 38, box.y + 15, { size: 13, bold: true, color: NAVY, max: box.w - 46 });
-        ui.models.push({ x: box.x + (box.w - modelW) / 2, y: box.y + 26, w: modelW, h: modelH, gear: key });
-        ui.text(p.gearOwned(key) ? '已拥有' : `❄ ${item.unlock.cost}`, box.x + box.w / 2, box.y + box.h - 12,
-          { size: 12, bold: true, color: '#3d4c75', center: true, max: box.w - 12 });
+        // 商品卡：浅蓝白底、深色描边；左上稀有度，右上灰字名字，右下一颗黄色价签
+        if (key === id) ui.panel(box.x - 6, box.y - 6, box.w + 12, box.h + 12, 'rgba(255,212,59,.65)', 20, null);
+        candy(ui, box, ['#f4f9ff', '#dcecff'], { radius: 15, bw: 0, ink: 2.5, drop: 4 });
+        ui.icon(rarityIcon(item.rarity), box.x + 4, box.y + 3, 26);
+        ui.text(item.name, box.x + box.w - 9, box.y + 14, { size: 12, bold: true, color: INK3, right: true, max: box.w - 40 });
+        ui.models.push({ x: box.x + 6, y: box.y + 22, w: modelW, h: modelH, gear: key });
+        const own = p.gearOwned(key), poor = !own && p.coins < item.unlock.cost;
+        const price = own ? '已拥有' : `❄ ${item.unlock.cost}`;
+        const pw = Math.min(box.w - 12, measure(ui, price, 13) + 20);
+        const py = box.y + box.h - 28;
+        ui.panel(box.x + box.w - pw - 8, py - 2, pw + 4, 25, poor ? INK3 : INK, 12.5, null);
+        ui.panel(box.x + box.w - pw - 6, py, pw, 21, gradient(ui.ctx, 0, py, 0, 21, ...(own ? MINT : poor ? ['#eef2f8', '#d4dbe8'] : SUN.slice(1))), 10.5, null);
+        ui.text(price, box.x + box.w - pw / 2 - 6, py + 10.5, own ? { size: 12, bold: true, center: true, outline: true, max: pw - 6 }
+          : { size: 13, bold: true, center: true, color: poor ? INK3 : SUN_INK, max: pw - 6 });
         hit(ui, box, item.name, () => gearPick(ui, key, true));
       });
     }
   });
   const infoX = ui.l + 142;
-  const info = { x: infoX, y: ui.b - 175, w: x - infoX - 11, h: 168 };
-  ui.panel(info.x, info.y, info.w, info.h, 'rgba(12,28,76,.9)', 8, '#416297');
-  chip(ui, gear.icon, { x: info.x + 14, y: info.y + 12, w: 48, h: 48 }, null, { active: true, radius: 9, size: 26 });
+  const info = { x: infoX, y: ui.b - 175, w: x - infoX - 14, h: 168 };
+  sheet(ui, info, { radius: 20 });
+  candy(ui, { x: info.x + 14, y: info.y + 13, w: 48, h: 48 }, ['#ffffff', '#e6f2ff'], { radius: 13, bw: 0, ink: 2.5, drop: 3 });
+  ui.text(gear.icon, info.x + 38, info.y + 37, { size: 26, center: true });
   ui.text(`${rarityToken(gear.rarity)} ${RARITY[gear.rarity].name}${canBuy || owned ? '' : ' · 还差 ❄' + (gear.unlock.cost - p.coins)}`,
-    info.x + 75, info.y + 21, { size: 11, color: PALE, bold: true });
-  ui.text(gear.name, info.x + 76, info.y + 48, { size: 22, bold: true, max: info.w - 220 });
-  ui.paragraph(gear.desc, info.x + 14, info.y + 80, info.w - 28, { size: 13, lines: 2 });
+    info.x + 76, info.y + 22, { size: 11, color: INK3, bold: true });
+  ui.text(gear.name, info.x + 76, info.y + 47, { size: 22, bold: true, color: INK, max: info.w - 230 });
+  ui.paragraph(gear.desc, info.x + 16, info.y + 82, info.w - 32, { size: 13, color: INK2, bold: true, lines: 2 });
   const actual = gearStats(id, p.up(id));
   const cur = gearStats(g.look.gear, p.up(g.look.gear));
-  const statW = (info.w - 30) / 5;
+  const statW = (info.w - 32) / 5;
   STAT_KEYS.forEach((key, i) => {
-    const x = info.x + 14 + i * statW;
+    const x = info.x + 16 + i * statW;
     const d = actual[key] - cur[key];
-    ui.text(STAT_NAMES[key], x, info.y + 119, { size: 11, bold: true, color: PALE });
-    ui.text(actual[key].toFixed(1), x, info.y + 140, { size: 18, bold: true });
-    if (d > 0.01) ui.text('+' + d.toFixed(1), x + 34, info.y + 142, { size: 11, color: '#8dff6a', bold: true, max: statW - 33 });
-    meter(ui, x, info.y + 153, statW - 10, 5, actual[key] / STAT_MAX);
+    ui.text(STAT_NAMES[key], x, info.y + 117, { size: 11, bold: true, color: INK3 });
+    ui.text(actual[key].toFixed(1), x, info.y + 138, { size: 18, bold: true, color: INK });
+    if (d > 0.01) ui.text('+' + d.toFixed(1), x + 36, info.y + 140, { size: 11, color: MINT[1], bold: true, max: statW - 35 });
+    meter(ui, x, info.y + 152, statW - 12, 6, actual[key] / STAT_MAX);
   });
   ribbon(ui, owned ? (id === g.look.gear ? '使用中' : '选用') : ui.pendingBuy === key ? '确认购买' : '购买',
     { x: info.x + info.w - 145, y: info.y + 11, w: 131, h: 50 }, id === g.look.gear ? null : () =>
@@ -381,12 +412,13 @@ function shop(ui, panel, _, __, g) {
     ui.hits = [];
     ui.gestures = [];
     ui.models = [];
-    scrim(ui, 'rgba(3,8,28,.75)');
+    scrim(ui, 'rgba(30,42,90,.55)');
     const x = ui.w / 2 - 203, y = ui.h / 2 - 131;
-    card(ui, { x, y, w: 406, h: 262 }, ['#ff5c9d', '#ffad67'], { stripe: .10, radius: 18 });
+    candy(ui, { x, y, w: 406, h: 262 }, ['#ff4f9a', '#ff8a6a', '#ffb057'], { radius: 26, bw: 5, ink: 3, drop: 7, dots: .16 });
+    ui.panel(x + 203 - 50, y + 16, 100, 100, 'rgba(255,255,255,.35)', 50, null);
     ui.text(item.icon, x + 203, y + 65, { center: true, size: 55 });
-    ui.text(`${rarityToken(ui.boxWin.tier)} ${item.name}`, x + 203, y + 124, { center: true, size: 31, italic: true, bold: true, outline: true, max: 360 });
-    if (ui.boxWin.dup) ui.text(`重复获得，返还 ❄ ${BOX_REFUND}`, x + 203, y + 159, { center: true, size: 15, bold: true });
+    ui.text(`${rarityToken(ui.boxWin.tier)} ${item.name}`, x + 203, y + 128, { center: true, size: 30, bold: true, outline: true, max: 360 });
+    if (ui.boxWin.dup) ui.text(`重复获得，返还 ❄ ${BOX_REFUND}`, x + 203, y + 162, { center: true, size: 15, bold: true, outline: true });
     const close = () => { ui.boxWin = null; g.setShow('SHOP', id); ui.invalidate(); };
     ribbon(ui, '确定', { x: x + 23, y: y + 189, w: 172, h: 49 }, close);
     ribbon(ui, '立即穿戴', { x: x + 211, y: y + 189, w: 172, h: 49 }, () => {

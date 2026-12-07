@@ -2600,8 +2600,8 @@ export class Game {
     const ay = p.y + STAGE_TOP + this.showAim + lc.y;
     cam.position.set(ax + Math.sin(this.time * 0.3) * 0.3, ay + lc.dist * 0.13, p.z + lc.dist);
     cam.lookAt(ax, ay, p.z);
-    this.hemi.color.set(0xb4c8ff);
-    this.hemi.groundColor.set(0x33448c);
+    this.hemi.color.set(0xeaf3ff);
+    this.hemi.groundColor.set(0x7f9fd8);
     this.hemi.intensity = 1.7;
     this.sun.color.set(0xffffff);
     this.sun.intensity = 3.4;

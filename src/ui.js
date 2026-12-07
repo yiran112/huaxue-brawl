@@ -15,7 +15,7 @@ import { hudMethods } from './ui/hud.js';
 import { resultsMethods } from './ui/results.js';
 import { FEAT, trackFeats, trackArt } from './ui/trackArt.js';
 import { tuneHtml } from './ui/tune.js';
-import { $, esc, SHOW, cosmeticOf, THEME_ICON, MODE_STYLE } from './ui/common.js';
+import { $, esc, hex, SHOW, cosmeticOf, THEME_ICON, MODE_STYLE } from './ui/common.js';
 import { previewWardrobe, wardrobeState } from './ui/appearance.js';
 import { wardrobeMethods } from './ui/wardrobe.js';
 import { rankedMethods } from './ui/ranked.js';
@@ -352,10 +352,7 @@ export class UI {
     applyGameIcons(el);
     if (t === this.tab) this.paintTop();
     el.querySelectorAll('.colBody').forEach((b, i) => (b.scrollTop = tops[i] || 0));
-    if (t === 'race') {
-      this.shapePlay(el);
-      if (this.racePick === 'rank') this.paintRankCrests();
-    }
+    if (t === 'race' && this.racePick === 'rank') this.paintRankCrests();
     if (t === 'growth') {
       const rewards = el.querySelector('.ltlist');
       if (rewards) {
@@ -475,8 +472,8 @@ export class UI {
     const map = solo && def ? def.name : '随机赛道';
     const scene = solo && def ? THEMES[def.theme].name : solo && r.theme !== 'random' ? THEMES[r.theme].name : '随机场景';
     const chips = (solo ? ['单人', scene] : ['8 人', scene]).map((t) => `<i>${t}</i>`).join('');
-    return `<div class="hc hplay" style="--c1:${st.c[0]};--c2:${st.c[1]}">
-          <button class="hpick" data-act="msel" title="换玩法"><svg class="hpline" aria-hidden="true"><path></path></svg><span class="in">
+    return `<div class="hplay" style="--c1:${st.c[0]};--c2:${st.c[1]}">
+          <button class="hc hpick" data-act="msel" title="换玩法"><span class="in">
             <span class="hart">${SM.icon}</span>
             <span class="hpinfo"><span class="hmap"><b>${esc(map)}</b>${chips}</span><strong>${SM.name}</strong></span>
             <span class="hswap">⇄</span>
@@ -1111,10 +1108,12 @@ export class UI {
     const info = P.levelInfo();
     const pct = info.need ? (info.cur / info.need) * 100 : 100;
     const who = this.game.account ? this.game.account.label() : '存档';
+    const look = this.game.look;
+    const name = this.game.playerName || who;
     $('profileBar').innerHTML =
-      `<button type="button" class="acct" data-act="account">${esc(who)}</button>` +
-      `<span class="lv">Lv.${info.lv}</span>${P.data.title ? `<span class="ttl">${esc(P.data.title)}</span>` : ''}` +
-      `<div class="xpbar"><i style="width:${pct}%"></i></div><span class="xp">${info.need ? `${info.cur}/${info.need}` : 'MAX'}</span>` +
+      `<button type="button" class="av" data-act="account" style="--av:${look ? hex(look.jacket) : ''}">${esc(name.slice(0, 1))}</button>` +
+      `<div class="pmain"><button type="button" class="acct" data-act="account">${esc(who)}</button>${P.data.title ? `<span class="ttl">${esc(P.data.title)}</span>` : ''}` +
+      `<span class="lv">Lv.${info.lv}</span><div class="xpbar"><i style="width:${pct}%"></i></div><span class="xp">${info.need ? `${info.cur}/${info.need}` : 'MAX'}</span></div>` +
       `<span class="coin">❄ ${P.coins}</span>`;
     applyGameIcons($('profileBar'));
     this.paintTop();
